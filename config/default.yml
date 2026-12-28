@@ -1,0 +1,18 @@
+competition: kkbox-churn-prediction-challenge
+threads: 4
+memory_limit: 4GB
+seed: 1729
+coverage_start: null
+coverage_end: null
+# Dates require owner/source verification; min/max observed rows do not prove coverage.
+coverage_verified: false
+overlap_resolution: stop
+grace_days: 30
+wash_in_days: 30
+minimum_risk_set: 50
+forecast_initial_weeks: 26
+forecast_horizon: 4
+forecast_origin_step: 4
+forecast_min_origins: 3
+forecast_improvement: 0.02
+currency: SMU

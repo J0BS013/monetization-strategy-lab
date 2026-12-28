@@ -1,0 +1,18 @@
+# Expected, not a claim of observed authenticated schema. Parser is contracts.py.
+schema_version: 1
+monetary_unit: SMU
+transactions:
+  required: [msno, payment_method_id, payment_plan_days, plan_list_price, actual_amount_paid, is_auto_renew, transaction_date, membership_expire_date, is_cancel]
+  grain: source_sha256 + physical_record_ordinal
+  dates: YYYYMMDD
+  money: DECIMAL(18,2)
+  unknown_flags: explicit_null
+  duplicate_policy: retain_within_file_stop_cross_source_overlap
+members:
+  required: [msno, city, bd, gender, registered_via, registration_init_time]
+  conflict_policy: unknown_snapshot_fields
+labels:
+  required: [msno, is_churn]
+  status: gated_pending_official_cohort_dates
+logs:
+  status: deferred_no_download

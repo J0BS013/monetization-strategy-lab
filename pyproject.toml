@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "monetization-strategy-lab"
+version = "0.1.0"
+description = "Private, reproducible KKBox collections analytics"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "duckdb==1.4.3", "dbt-core==1.10.15", "dbt-duckdb==1.10.0",
+  "polars==1.36.1", "pyarrow==22.0.0", "numpy==2.3.5",
+  "pandas==2.3.3", "statsmodels==0.14.6", "streamlit==1.52.2",
+  "plotly==6.5.0", "kaggle==1.7.4.5", "py7zr==1.1.0", "pyyaml==6.0.3", "psutil==7.2.2"
+]
+
+[dependency-groups]
+dev = ["pytest==9.0.2", "ruff==0.14.10"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/monetization"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
