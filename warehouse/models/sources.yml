@@ -1,0 +1,29 @@
+version: 2
+models:
+  - name: stg_transactions
+    description: Accepted physical rows. Monetary values are DECIMAL in SMU.
+    columns:
+      - name: bronze_key
+        data_tests: [unique, not_null]
+  - name: int_transaction_canonical
+    columns:
+      - name: bronze_key
+        data_tests: [unique, not_null]
+  - name: dim_member
+    columns:
+      - name: msno
+        data_tests: [unique, not_null]
+  - name: fct_payment
+    columns:
+      - name: bronze_key
+        data_tests: [unique, not_null]
+      - name: plan_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_plan')
+                field: plan_key
+  - name: mart_daily_collections
+    columns:
+      - name: date
+        data_tests: [unique, not_null]
