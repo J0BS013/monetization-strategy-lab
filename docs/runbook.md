@@ -157,3 +157,17 @@ Tests use authored fixtures and temporary directories only. CI configuration is
 written locally, not run remotely; no upload/cache of private artifacts. Do not
 stage data, artifacts, credentials, results or databases. No git push or remote
 creation is part of this runbook.
+
+Completed private real-data evidence is in the configured artifact root:
+real_data_delivery.md, acceptance.json, repeat_status.json, local_checks.json and
+ui_smoke.json. The latest successful run contains the executive memo and model
+outputs. Earlier failed run logs remain historical evidence, not current status.
+
+During this execution, one failed build was recovered with the pinned dbt CLI's
+official `retry`, using that run's original private profile, target and log paths.
+It retried failed/skipped nodes after the integrity-test memory fix. Input/config
+fingerprints were reverified first; combined original/retry node statuses,
+independent reconciliation, statistical gates and memo all passed before normal
+promotion. The private recovery record preserves the original failure and exact
+fix commit. Routine `refresh` still creates a fresh isolated run; do not manually
+point latest.json at an incomplete or failed database.

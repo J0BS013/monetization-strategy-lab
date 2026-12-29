@@ -73,15 +73,46 @@ materiality limit or a reason to delete financial records. Valid cancellation
 and above-list observations remain included. Ambiguous subscription histories
 remain unknown; business materiality limits require later owner agreement.
 
-Latest local code validation: 65 pytest tests passed in 62.05 seconds; Ruff and
-frozen dependency sync passed. The fact-key dbt test now uses explicitly grouped
-bidirectional multiset comparisons, with negative fixtures for duplicate,
-missing and unexpected keys. Independent financial reconciliation separately
-checks fact uniqueness. The repeat refresh uses this strengthened SQL test.
+Latest local code validation: 68 pytest tests passed in 45.98 seconds; Ruff and
+frozen dependency sync passed. Negative fixtures cover duplicate, missing and
+unexpected keys at one and sixteen partitions. Independent reconciliation also
+checks fact uniqueness.
 
 The first full real refresh passed all dbt models/tests, independent exact
 financial reconciliation, forecast/survival output gates, scenario baseline
 validation and private memo generation. Its successful pointer was promoted.
-The second complete refresh is running with identical inputs/configuration to
-verify exact financial repeatability. Loaded desktop/narrow UI smoke remains
-pending; no real-data screenshot or result has been placed in this repository.
+The second refresh encountered an additional memory limit in the strengthened
+full-dataset key-multiplicity test. It now uses exact signed multiset balances
+within deterministic full-key shards. Hashes choose a shard; full strings remain
+the equality keys, so hash collisions cannot mask a mismatch. Financial model
+definitions and source records did not change.
+
+Inputs, source selection, lock and configuration fingerprints were reverified
+before using the pinned dbt CLI's official `retry` command on failed/skipped nodes.
+All nodes resolved successfully; original failure results and the combined node
+status map are preserved privately. Independent reconciliation, all estimators,
+scenario validation, memo generation and normal promotion then completed. No
+failed gate was skipped or treated as passing.
+
+Both real executions completed all gates. Daily, monthly, pricing-segment and
+gap-distribution outputs matched exactly; PVM components matched within 0.01 SMU.
+Input/config fingerprints matched. Forecast and survival estimator statuses and
+output quality gates passed. The private memo uses the successful run's results.
+
+All six loaded pages passed live browser checks at 1280×720 and 390×844: expected
+headings/content, no exceptions, no download controls and no body overflow. The
+scenario price control, elasticity −1 invariant and reset also passed. Narrow
+render checks waited for chart mounting before evaluating. Viewport overrides
+were reset. Only static UI labels and boolean checks were returned; no restricted
+screenshots or business text entered prompts or this repository.
+
+Private evidence under the configured artifact root: real_data_delivery.md,
+acceptance.json (A01–A13 PASS), repeat_status.json, local_checks.json,
+ui_smoke.json and run-specific manifests/logs/memos. The delivery report contains
+actual source counts, financial/statistical results, limitations and evidence.
+The dashboard is served locally at http://127.0.0.1:8501.
+
+Outstanding scope: exact label comparison remains NOT RUN pending verified
+official as-of dates; remote CI is NOT RUN because nothing was published.
+Activity logs, optional Cox/logit and forecast extensions, deployment, public
+licensing and distribution remain outside this completed private MVP.

@@ -7,10 +7,12 @@ This is an educational case study, with no LinkedIn affiliation or employer data
 
 **Current status:** authorized official files were downloaded through the owner's
 authenticated Kaggle session. Typed source ingestion, lossless layout optimization
-and the first complete real refresh passed, including exact financial QA,
-statistical output validation and a private memo. Repeat-run comparison and loaded
-dashboard smoke remain in progress. Business values and reports remain private;
-the dashboard reads only a successfully gated refresh. See [current execution](docs/real_data_execution.md) and the
+and two real refreshes completed all gates, including exact financial QA,
+statistical output validation and private memos. The second resumed through dbt
+retry after a bounded integrity-test fix; financial repeat comparison passed.
+All six loaded pages passed desktop/narrow browser checks; 68 tests and Ruff passed.
+Business values and reports remain private. The dashboard reads only a successfully
+gated refresh. See [current execution](docs/real_data_execution.md) and the
 [initial code milestone report](docs/delivery_report.md).
 
 Architecture: official private files → immutable hashes / bounded typed parser →
