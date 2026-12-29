@@ -4,13 +4,11 @@ import argparse
 import json
 from datetime import date
 
-import duckdb
-
 from monetization import acquire, pipeline
 from monetization.ingest import ingest
 from monetization.memo import memo_template
 from monetization.reconcile import reconcile
-from monetization.runtime import Blocked, roots
+from monetization.runtime import Blocked, open_database, roots
 
 
 def parser():
@@ -42,8 +40,9 @@ def main(argv=None):
             return (
                 0
                 if result["G0"] == "PASS"
-                and result["credentials_present"]
+                and (result["credentials_present"] or result.get("local_input_gate") == "PASS")
                 and result["disk_gate"] == "PASS"
+                and result["private_storage_gate"] == "PASS"
                 else 2
             )
         if args.command == "acquire":
@@ -80,9 +79,7 @@ def main(argv=None):
                 else:
                     run_dir, metadata = pipeline.candidate()
                     if args.command == "reconcile":
-                        with duckdb.connect(
-                            str(run_dir / "warehouse.duckdb"), read_only=True
-                        ) as db:
+                        with open_database(run_dir / "warehouse.duckdb", read_only=True) as db:
                             result = reconcile(db)
                     elif args.command in ("forecast", "retention"):
                         pipeline.models(run_dir, metadata, args.command)

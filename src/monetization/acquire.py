@@ -64,6 +64,13 @@ def preflight():
         result["G0"] = "PASS"
     except Blocked:
         result["G0"] = "BLOCKED"
+    result["local_input_gate"] = "NOT PRESENT"
+    if (data / "source_selection.json").exists():
+        try:
+            selections()
+            result["local_input_gate"] = "PASS"
+        except (Blocked, ValueError, KeyError, OSError):
+            result["local_input_gate"] = "BLOCKED: local source selection requires validation"
     write_json(data / "manifests/preflight.json", result)
     return result
 

@@ -18,7 +18,7 @@ On the implementation host, ignored `config/local_paths.json` already points to
 `%LOCALAPPDATA%/MonetizationStrategyLab/data` and `artifacts`; the owner-confirmed
 access record was copied there. This file is machine-local and contains no
 credentials. Environment variables override it. Other checkouts can use the
-following setup; no real data has been downloaded.
+following setup. Current authorized execution status is in real_data_execution.md.
 
 ```powershell
 $env:MSL_DATA_ROOT = Join-Path $env:LOCALAPPDATA 'MonetizationStrategyLab/data'
@@ -31,6 +31,18 @@ Persist these variables in your local shell configuration if desired. `.env` is
 not automatically loaded. On POSIX use export MSL_DATA_ROOT=/private/path/data and
 export MSL_ARTIFACT_ROOT=/private/path/artifacts. Default workspace paths are
 usable for no-data preflight/templates; real acquisition blocks detected sync roots.
+
+Optional private `<data root>/analysis_config.json` overrides recognized keys from
+config/default.yml, including verified coverage, currency, threads and memory.
+It remains outside Git; unknown keys fail rather than silently taking effect.
+Python, dbt and read-only dashboard connections use the same resource settings.
+
+An API token is only needed for CLI acquisition. Owner-authenticated downloads
+from the official Kaggle website can be imported locally without one. After
+source_selection.json and its file/archive hashes validate, preflight recognizes
+the local-input gate and can pass with no API credentials. It does not imply that
+financial or modeling QA passed. Ingestion's private progress.json files distinguish
+conversion, auditing and completion; business records are never logged to stdout.
 
 G0: personally read current official rules, verify eligibility and private purpose,
 accept on Kaggle if permitted. The ignored access_record.json needs competition,

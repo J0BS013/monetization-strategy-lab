@@ -11,6 +11,23 @@ def test_access_missing_and_no_download(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "raw").exists()
 
 
+def test_preflight_accepts_verified_manual_files_without_api_token(monkeypatch):
+    from monetization import acquire
+
+    monkeypatch.setattr(
+        acquire,
+        "preflight",
+        lambda: {
+            "G0": "PASS",
+            "credentials_present": False,
+            "local_input_gate": "PASS",
+            "disk_gate": "PASS",
+            "private_storage_gate": "PASS",
+        },
+    )
+    assert main(["preflight"]) == 0
+
+
 def test_not_run_memo(tmp_path, monkeypatch):
     monkeypatch.setenv("MSL_ARTIFACT_ROOT", str(tmp_path))
     assert main(["memo"]) == 0
