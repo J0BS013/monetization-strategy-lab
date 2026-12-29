@@ -1,84 +1,92 @@
 # Monetization Strategy Lab
 
-Private local subscription-pricing analytics using authorized original KKBox churn
-competition transactions. It asks what drives recorded collections, how reliable
-historical forecasts are, and which pricing/retention hypotheses merit experiments.
-This is an educational case study, with no LinkedIn affiliation or employer data.
+**A subscription pricing case study for Finance, Product, and Growth.**
 
-**Current status:** authorized official files were downloaded through the owner's
-authenticated Kaggle session. Typed source ingestion, lossless layout optimization
-and two real refreshes completed all gates, including exact financial QA,
-statistical output validation and private memos. The second resumed through dbt
-retry after a bounded integrity-test fix; financial repeat comparison passed.
-All six loaded pages passed desktop/narrow browser checks. The latest local
-suite passed 69 tests, including the diagnostic comparison with churn labels.
-Business values and reports remain private. The dashboard reads only a successfully
-gated refresh. See [current execution](docs/real_data_execution.md) and the
-[initial code milestone report](docs/delivery_report.md).
+What moved subscription payments this month? How much of the movement could we have forecast? Which renewal offer is worth testing next?
 
-Architecture: official private files → immutable hashes / bounded typed parser →
-Zstd Parquet → DuckDB/dbt facts and metric marts → Python forecasting/KM → read-only
-Streamlit and private decision memo. All financial definitions live in dbt; Python
-owns estimators and orchestration. Single writer, staged databases and atomic
-last-good pointer. Python uses pandas only for aggregate/model-ready frames.
+This project turns authorized historical KKBox transactions into reconciled payment metrics, a price–volume–mix bridge, a weekly forecast evaluation, and a pricing simulator. The workflow ends with a decision brief that connects the evidence to a proposed renewal experiment.
+
+[Case study](docs/portfolio_case.md) · [Methodology](docs/methodology.md) · [Local setup](#run-locally) · [GitHub Actions](https://github.com/J0BS013/monetization-strategy-lab/actions)
+
+| Verified locally | Evidence |
+| --- | --- |
+| Financial reconciliation | Source-to-mart totals reconciled exactly. Two refreshes matched on the principal finance outputs. |
+| Analytical validation | Four-week forecast holdout, renewal maturity checks, and a partial comparison against official churn labels. |
+| Dashboard | Six pages verified with authorized inputs at desktop and mobile widths. |
+| Automated checks | 69 tests passed. GitHub Actions checks the locked environment, runs Ruff and pytest, and imports the application using isolated test fixtures. |
+
+## The pricing workflow
+
+| Decision | What the lab provides |
+| --- | --- |
+| **Explain the monthly change** | Compare complete months. Separate purchased plan exposure, segment mix, and observed unit price. Account for entering and exiting segments and non-core payments. |
+| **Evaluate a planning baseline** | Compare a last-value baseline, a four-week average, and damped Holt forecasts using rolling historical cutoffs. Evaluate the selected model on the four final weeks. |
+| **Choose what to test** | Vary the price change, assumed elasticity, and optional exposure loss. Compare the scenarios with the current baseline and plan a randomized renewal-offer test. |
+
+The proposed experiment would measure **collections per eligible user**, including users who receive an offer and do not buy, with renewal as a guardrail. The simulator shows how the decision changes under different demand assumptions. Its elasticity input is a scenario parameter.
+
+## Explore the dashboard
+
+| Page | What to look for |
+| --- | --- |
+| **Executive Overview** | Monthly payments and payers, price realization, renewal maturity, and actuals versus a frozen baseline. |
+| **Pricing Intelligence** | Listed versus paid amounts, price-gap distributions, and a reconciled waterfall by price, volume, and mix. |
+| **Retention** | Expiry cohorts, unknown and immature outcomes, Kaplan–Meier curves, and the private diagnostic comparison against official churn labels. |
+| **Forecasting** | Model selection, holdout and rolling evaluation, and forecast intervals where historical errors support them. |
+| **Scenario Lab** | Price and demand sensitivity, break-even exposure loss, and a proposed experiment. |
+| **Decision Brief & Quality** | Executive brief, reconciliation status, source provenance, and quality signals. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Authorized KKBox files"] --> B["Validated ingestion and Parquet"]
+    B --> C["DuckDB and dbt marts"]
+    C --> D["Forecast and survival evaluation"]
+    C --> E["Read-only Streamlit dashboard"]
+    D --> E
+    C --> F["Private decision brief"]
+    D --> F
+```
+
+Python validates source files and orchestrates refreshes. dbt defines the financial measures and reconciles them against source transactions using decimal arithmetic. Each refresh writes to a staged database. The dashboard switches to it only after the run passes its checks, so an interrupted or failed refresh leaves the last valid database available.
+
+```text
+src/monetization/   CLI, ingestion, refresh, forecasting, retention, and scenarios
+warehouse/          dbt models, metric definitions, and reconciliation tests
+app/                Streamlit entry point, six pages, and visual styles
+tests/              Unit and integration tests with isolated fictional fixtures
+docs/               Case study, data contracts, methodology, and operator runbook
+```
+
+## Run locally
+
+Use Python 3.12.10 and the checked-in dependency lock.
 
 ```powershell
+git clone https://github.com/J0BS013/monetization-strategy-lab.git
+cd monetization-strategy-lab
 python -m pip install uv==0.14.0
 python -m uv sync --frozen
-python -m uv run python -m monetization.cli preflight
 python -m uv run pytest -q
 python -m uv run ruff check .
 python -m uv run streamlit run app/Home.py --server.address 127.0.0.1
 ```
 
-Python 3.12.10 was used. `uv sync --frozen` / `uv run ...` work when uv is on PATH.
-See [runbook](docs/runbook.md) for PowerShell environment setup, G0, official manual
-imports, exact stable CLI commands, meaningful exit codes and last-good recovery.
-The workspace is inside OneDrive: real inputs/outputs require private local roots
-outside synchronized folders. Credentials stay outside the repository and chat.
+The local dashboard opens at `http://127.0.0.1:8501`. A fresh checkout shows **Data not loaded**. Automated tests run with fictional fixtures in temporary directories.
 
-Production commands: `preflight`, `acquire --manifest-only`, `acquire --confirm-access
---file <exact-name>`, `ingest`, `build --as-of YYYY-MM-DD`, `reconcile`, `forecast`,
-`retention`, `memo`, `refresh --as-of YYYY-MM-DD`. Verified official coverage
-supports the historical example `refresh --as-of 2017-03-31`. Refresh never downloads data; individual
-commands operate a staged candidate; only complete refresh promotes the dashboard.
+To load authorized historical data, follow the [local runbook](docs/runbook.md) to verify Kaggle access, configure private data and artifact roots, and record file provenance and coverage. After the input checks pass, the historical refresh used for this case is:
 
-Six pages: Executive Overview, Pricing Intelligence, Retention, Forecasting,
-Scenario Lab, Decision Brief & Quality. Metrics retain SMU, denominators, unknowns,
-coverage and maturity labels. Global financial filters use bound parameters and
-period-distinct payer counts; fixed-scope model/PVM outputs are explicitly labeled.
-No customer drilldown, arbitrary SQL, data download or UI writeback.
+```powershell
+python -m uv run python -m monetization.cli preflight
+python -m uv run python -m monetization.cli refresh --as-of 2017-03-31
+python -m uv run python -m monetization.cli audit-churn-labels
+```
 
-The presentation uses a cream canvas, graphite-green navigation, local editorial
-typography, metric/chart cards and expandable analytical detail. Native navigation
-preserves financial filters. See the [design system](docs/design_system.md) for
-the responsive layout, accessibility and private visual-verification approach.
+## Analytical boundaries
 
-Key boundaries: recorded payments are not recognized revenue, bookings, MRR/ARR or
-refund accounting. Apparent discounts are not coupon attribution; observed price
-effects are not elasticity. Operational churn is a conservative expiry+30 proxy,
-not exact competition label replication. Scenario ranges are assumptions, not
-estimated confidence intervals or optimal price recommendations. B2B win/loss is
-unsupported. Short historical windows can make forecasts/survival unavailable.
+- **Payments** are recorded collections in original source units (NTD). The analysis covers comparable historical periods and observed prices.
+- **Retention** uses a conservative 30-day expiry proxy. Uncertain subscription states are reported separately. Missing April transactions constrain the March comparison, and the original label-generation cutoffs remain unverified.
+- **Data access** is limited to authorized local analysis. This repository contains original code, documentation, and test fixtures. Competition files, business figures, and the generated memo are stored locally under the project's [data-use policy](DATA_USAGE.md).
 
-Role relevance: exact metric definitions and reconciliation support finance;
-frozen forecasts and actuals support performance reporting; PVM supports pricing
-investigation; the simulator and memo support testable hypotheses; CLI/dbt/QA
-demonstrate automation and cross-functional requirements. No realized business
-uplift or employer impact is claimed.
-
-Reproducibility records explicit as-of and verified coverage, input/config/lock
-hashes, local commit if available, packages and seed. Identical fixture refreshes
-are compared for financially identical results; injected failures preserve latest.
-Tests include schema drift, overlap, join fanout, missing periods, future leakage,
-expiry maturity, scenario identities and all six no-data/loaded fixture pages.
-Fixture outputs remain temporary and are never business analytics.
-
-Documentation: [data use](DATA_USAGE.md), [requirements](docs/business_requirements.md),
-[metrics](docs/metric_dictionary.md), [data dictionary](docs/data_dictionary.md),
-[methodology](docs/methodology.md), [decisions](docs/decision_log.md),
-[sources](docs/sources.md), [implementation plan](docs/implementation_plan.md).
-See the [portfolio case study](docs/portfolio_case.md) for the business question,
-analytical choices and proposed experiment. The GitHub repository contains
-source code, documentation and isolated test fixtures. Real inputs and results
-stay local. Original code has no public license. See [data use](DATA_USAGE.md).
+[Metric dictionary](docs/metric_dictionary.md) · [Source contracts](config/source_contracts.yml) · [Execution and validation record](docs/real_data_execution.md) · [Technical decisions](docs/decision_log.md)
