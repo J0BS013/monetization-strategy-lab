@@ -157,3 +157,22 @@ when the audit matches the run currently served. Exact official replication
 remains NOT RUN and requires organizer confirmation and full follow-up coverage.
 The local suite passed all 69 tests, including a cohort-alignment regression.
 Retention rendered the diagnostic on the real published run in AppTest.
+
+### Kaggle catalog and organizer follow-up
+
+The signed-in [official catalog](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data)
+was checked again on 2026-12-29. It lists only transactions.csv.7z and
+transactions_v2.csv.7z as transaction archives, with documented coverage through
+2017-02-28 and 2017-03-31 respectively. The April entry is the refreshed
+sample_submission_v2.csv.7z template for the prediction cohort. Its target field
+is for participant predictions. The catalog provides no April transaction
+archive for completing the 30-day window of March expiries.
+
+The [organizers' WSDM paper](https://doi.org/10.1145/3159652.3160605), coauthored
+by competition host Arden Chiu, confirms the original February and March expiry
+windows and explains that March renewals or churn may be observed in April.
+The host's Kaggle replies confirm the monthly cohorts and renewal rule, but give
+no exact history cutoff for the production builds of train.csv or train_v2.csv.
+The live data description explicitly says the generator's example dates were
+modified. The precise production cutoffs and access to transaction follow-up
+through 2017-04-30 remain open. The existing audit remains diagnostic.
