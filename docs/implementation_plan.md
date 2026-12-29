@@ -5,7 +5,7 @@ No remote creation, push, publication, competition submission, or data distribut
 
 | Phase | Implementation / validation | Code validation status |
 |---|---|---|
-| 1 | Python 3.12, frozen lock, safe CLI, access preflight, typed bounded ingestion and immutable manifests | PASS fixtures; real source profile BLOCKED |
+| 1 | Python 3.12, frozen lock, safe CLI, access preflight, typed bounded ingestion and immutable manifests | PASS fixtures and authorized real-source ingestion |
 | 2 | dbt canonical facts, dimensions, ambiguous state flags, fixture build and negative QA | PASS fixtures |
 | 3 | exact decimal collections, pricing and complete-period PVM bridge | PASS actual dbt SQL test cases and reconciliation |
 | 4 | chronological forecasting, retention proxy, first-spell KM with explicit gates | PASS chronology, intervals, boundary and risk tests |
@@ -14,8 +14,9 @@ No remote creation, push, publication, competition submission, or data distribut
 | 7 | fixture CI, runbook, decision log, memo template, acceptance audit | PASS local checks; remote CI NOT RUN |
 
 Each code phase is validated before moving to the next. Real-data acceptance is
-separate and blocked until credentials, authenticated manifest, verified schema,
-coverage and QA are available. Small authored fixtures are confined to automated
+separate: authenticated official downloads, schema confirmation, coverage audit
+and lossless compaction have passed. The full staged refresh and its financial
+repeat comparison are in progress. Small authored fixtures are confined to automated
 tests and temporary outputs. No generated business insights without real data.
 
 Initial host: Python 3.12.10; about 375 GB disk free and 15 GB physical RAM.
@@ -24,8 +25,10 @@ files or ancestor AGENTS.md found; existing empty Git repository preserved.
 Owner confirmed personal rules acceptance and private educational permission in
 Portuguese during this session. This does not authorize external sharing.
 
-Final evidence and all real-data gates: delivery_report.md. Private host roots
-are configured outside OneDrive in ignored config/local_paths.json. Personal
-acceptance, disk and storage gates pass; Kaggle credentials remain absent. No real
-competition files or findings exist. All phases have a code milestone only; real
-phase exits must be executed in dependency order after access is restored.
+The initial code-only evidence is in delivery_report.md; current authorized
+execution is tracked in real_data_execution.md and private run manifests.
+Private host roots are configured outside OneDrive in ignored
+config/local_paths.json. Personal acceptance, authenticated browser downloads,
+disk and storage gates pass. An API token is unnecessary for validated official
+manual imports. No business result is published before the full refresh gates.
+Latest local checks: 62 pytest tests passed; Ruff and frozen dependency sync passed.

@@ -113,8 +113,12 @@ python -m uv run streamlit run app/Home.py --server.address 127.0.0.1
 Replace YYYY-MM-DD using verified historical coverage only. Before build set
 coverage_start, coverage_end and coverage_verified in config/default.yml based on
 official coverage evidence; min/max rows alone do not establish completeness.
-No real-data date example is available yet. Threads=4/RAM=4GB defaults are
-configurable. Archive/uncompressed/Parquet/DB/temp disk must be re-budgeted using
+The official base/supplement coverage audit now supports the historical example
+`refresh --as-of 2017-03-31`; the private coverage configuration must still be
+present and verified. Default engine threads=4/RAM=4GB are configurable;
+the current host uses one engine thread, one dbt worker and 3GB. Override only
+known settings in the private data root's analysis_config.json.
+Archive/uncompressed/Parquet/DB/temp disk must be re-budgeted using
 actual manifest, not merely the provisional 20GB threshold.
 
 `compact` is optional and only available before the first successful run. It

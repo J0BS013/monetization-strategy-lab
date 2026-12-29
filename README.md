@@ -6,8 +6,8 @@ historical forecasts are, and which pricing/retention hypotheses merit experimen
 This is an educational case study, with no LinkedIn affiliation or employer data.
 
 **Current status:** authorized official files were downloaded through the owner's
-authenticated Kaggle session, and typed source ingestion passed. Lossless layout
-optimization and complete real-data validation are in progress. Business values
+authenticated Kaggle session. Typed source ingestion and lossless layout
+optimization passed; complete real-data validation is in progress. Business values
 and reports remain private; the dashboard stays **Data not loaded** until a gated
 refresh passes. See [current execution](docs/real_data_execution.md) and the
 [initial code milestone report](docs/delivery_report.md).
@@ -35,8 +35,8 @@ outside synchronized folders. Credentials stay outside the repository and chat.
 
 Production commands: `preflight`, `acquire --manifest-only`, `acquire --confirm-access
 --file <exact-name>`, `ingest`, `build --as-of YYYY-MM-DD`, `reconcile`, `forecast`,
-`retention`, `memo`, `refresh --as-of YYYY-MM-DD`. No historical example date is
-asserted before verified source coverage. Refresh never downloads data; individual
+`retention`, `memo`, `refresh --as-of YYYY-MM-DD`. Verified official coverage
+supports the historical example `refresh --as-of 2017-03-31`. Refresh never downloads data; individual
 commands operate a staged candidate; only complete refresh promotes the dashboard.
 
 Six pages: Executive Overview, Pricing Intelligence, Retention, Forecasting,
