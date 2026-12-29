@@ -29,6 +29,7 @@ def dbt_build(
                     "settings": {
                         "memory_limit": settings["memory_limit"],
                         "temp_directory": str(run_dir / "temp"),
+                        "preserve_insertion_order": False,
                     },
                 }
             },

@@ -10,7 +10,7 @@ import polars as pl
 
 from monetization.acquire import selections
 from monetization.contracts import money, parse, required
-from monetization.runtime import Blocked, digest, roots, sha256, utc, write_json
+from monetization.runtime import Blocked, config, digest, roots, sha256, utc, write_json
 
 
 def schema(kind, header):
@@ -95,6 +95,16 @@ def convert(path, kind, destination, version, batch_size=25000):
                 frame.write_parquet(destination / f"part-{batches:06}.parquet", compression="zstd")
             batches += 1
             accepted.clear()
+            write_json(
+                destination / "progress.json",
+                {
+                    "status": "CONVERTING",
+                    "physical_rows_processed": rows,
+                    "accepted_rows_processed": accepted_count,
+                    "batches_written": batches,
+                    "updated_utc": utc(),
+                },
+            )
 
         accepted_count = 0
         for ordinal, row in enumerate(reader, 1):
@@ -168,8 +178,19 @@ def convert(path, kind, destination, version, batch_size=25000):
     }
     assert rows == accepted_count + rejected
     assert raw_amount == accepted_amount + reject_amount
+    write_json(
+        destination / "progress.json",
+        {
+            "status": "AUDITING",
+            "physical_rows_processed": rows,
+            "accepted_rows_processed": accepted_count,
+            "updated_utc": utc(),
+        },
+    )
     with duckdb.connect() as audit:
-        audit.execute("set memory_limit='1GB'")
+        settings = config()
+        audit.execute("set memory_limit=?", [settings["memory_limit"]])
+        audit.execute("set threads=?", [settings["threads"]])
         audit.execute("set temp_directory=?", [str(destination / "audit-temp")])
         duplicates = audit.execute(
             "select coalesce(sum(n-1),0) from (select tuple_hash,count(*) n from read_parquet(?,hive_partitioning=false) group by 1 having count(*)>1)",
@@ -217,6 +238,7 @@ def convert(path, kind, destination, version, batch_size=25000):
         for p in sorted(destination.rglob("*.parquet"))
     }
     write_json(destination / "profile.json", result)
+    write_json(destination / "progress.json", {"status": "PASS", "updated_utc": utc()})
     return result
 
 

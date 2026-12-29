@@ -3,6 +3,7 @@
 import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 
 TRANSACTIONS = [
     "msno",
@@ -23,12 +24,14 @@ def required(kind):
     return TRANSACTIONS if kind == "transactions" else MEMBERS if kind == "members" else LABELS
 
 
+@lru_cache(maxsize=8192)
 def date(value):
     if not re.fullmatch(r"\d{8}", value or ""):
         raise ValueError("invalid_date")
     return datetime.strptime(value, "%Y%m%d").date()
 
 
+@lru_cache(maxsize=8192)
 def money(value):
     try:
         number = Decimal(value)
@@ -43,6 +46,7 @@ def money(value):
         raise ValueError("invalid_money") from None
 
 
+@lru_cache(maxsize=8192)
 def integer(value):
     if value in (None, ""):
         return None

@@ -7,7 +7,6 @@ import uuid
 from contextlib import contextmanager
 from datetime import date
 
-import duckdb
 import pandas as pd
 
 from monetization.acquire import preflight, selections
@@ -15,7 +14,17 @@ from monetization.forecast import run_forecast
 from monetization.ingest import ingest
 from monetization.memo import generate
 from monetization.reconcile import reconcile
-from monetization.runtime import ROOT, Blocked, config, digest, roots, sha256, utc, write_json
+from monetization.runtime import (
+    ROOT,
+    Blocked,
+    config,
+    digest,
+    open_database,
+    roots,
+    sha256,
+    utc,
+    write_json,
+)
 from monetization.survival import run_retention
 from monetization.warehouse import dbt_build
 
@@ -110,7 +119,7 @@ def stage(as_of):
         database = dbt_build(
             run_dir, paths("transactions"), paths("members"), cutoff, start, end, settings
         )
-        with duckdb.connect(str(database)) as db:
+        with open_database(database, settings=settings) as db:
             metadata["qa"] = reconcile(db)
             db.execute(
                 "create table qa_reconciliation as select ?::varchar run_id,'financial_multiset'::varchar check_name,'PASS'::varchar status,0::decimal(38,2) monetary_delta",
@@ -148,7 +157,7 @@ def persist_table(db, name, rows, empty_sql):
 
 
 def models(run_dir, metadata, task="all"):
-    with duckdb.connect(str(run_dir / "warehouse.duckdb")) as db:
+    with open_database(run_dir / "warehouse.duckdb", settings=config()) as db:
         if task in ("all", "forecast"):
             result = run_forecast(db)
             write_json(run_dir / "forecast.json", result)
@@ -181,7 +190,7 @@ def memo(run_dir, metadata):
     paths = [run_dir / "forecast.json", run_dir / "retention.json"]
     if not all(p.exists() for p in paths):
         raise Blocked("Run forecast and retention on candidate before memo.")
-    with duckdb.connect(str(run_dir / "warehouse.duckdb"), read_only=True) as db:
+    with open_database(run_dir / "warehouse.duckdb", read_only=True, settings=config()) as db:
         status = generate(
             db,
             metadata,
@@ -210,6 +219,7 @@ def promote(run_dir, metadata):
 def refresh(as_of):
     _, artifacts = roots()
     with writer():
+        run_dir = metadata = None
         try:
             run_dir, metadata = stage(as_of)
             models(run_dir, metadata)
@@ -217,6 +227,9 @@ def refresh(as_of):
             promote(run_dir, metadata)
             (artifacts / "last_failure.json").unlink(missing_ok=True)
         except Exception:
+            if run_dir is not None and metadata is not None:
+                metadata["status"] = "FAILED"
+                write_json(run_dir / "run.json", metadata)
             write_json(
                 artifacts / "last_failure.json",
                 {

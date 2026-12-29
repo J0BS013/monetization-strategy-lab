@@ -43,7 +43,32 @@ def private_storage():
 
 
 def config():
-    return yaml.safe_load((ROOT / "config/default.yml").read_text(encoding="utf-8"))
+    settings = yaml.safe_load((ROOT / "config/default.yml").read_text(encoding="utf-8"))
+    private_config = roots()[0] / "analysis_config.json"
+    if private_config.exists():
+        override = json.loads(private_config.read_text(encoding="utf-8"))
+        unexpected = set(override) - set(settings)
+        if unexpected:
+            raise Blocked("Private analysis configuration contains unsupported keys.")
+        settings.update(override)
+    return settings
+
+
+def open_database(path, read_only=False, settings=None):
+    import duckdb
+
+    path = Path(path).resolve()
+    settings = settings or config()
+    return duckdb.connect(
+        str(path),
+        read_only=read_only,
+        config={
+            "threads": settings["threads"],
+            "memory_limit": settings["memory_limit"],
+            "temp_directory": str(path.parent / "temp"),
+            "preserve_insertion_order": "false",
+        },
+    )
 
 
 def sha256(path):
