@@ -9,9 +9,9 @@ outside this repository, never in source, chat, shell history or logs.
 No competition data, customer identifiers, databases, model binaries, derived
 tables, reports or result screenshots may be committed, sent to external AI,
 published or distributed. Aggregate outputs remain private. The owner approved
-a GitHub copy of the project. Its contents are original source code,
-documentation and fictional test fixtures. Original code has no public license
-pending owner approval. Data rights are separate.
+public GitHub access to the original project code, documentation and fictional
+test fixtures. The [competition rules](https://www.kaggle.com/c/kkbox-churn-prediction-challenge/rules)
+address source code sharing separately from access to competition data.
 
 Tiny fictional fixtures under tests/fixtures exist exclusively for automated tests;
 tests write into temporary directories and must never supply a business dashboard
