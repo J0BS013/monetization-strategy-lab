@@ -3,13 +3,12 @@
 import json
 from datetime import datetime, timezone
 
-import duckdb
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from monetization.runtime import ROOT, Blocked, current, roots
+from monetization.runtime import ROOT, Blocked, config, current, open_database, roots
 from monetization.scenario import grid, simulate
 
 PAGES = [
@@ -35,7 +34,7 @@ def plot(figure, **options):
 def query(run_id, kind, filters=None):
     # run_id is a generated private run basename, never user-entered SQL.
     path = roots()[1] / "runs" / run_id / "warehouse.duckdb"
-    with duckdb.connect(str(path), read_only=True) as db:
+    with open_database(path, read_only=True) as db:
         if kind == "options":
             return {
                 k: [
@@ -62,15 +61,23 @@ def query(run_id, kind, filters=None):
         }
         if kind in fixed:
             return db.execute(fixed[kind]).df()
-        if kind not in ("monthly", "segments"):
+        if kind not in ("monthly", "segments", "gap_distribution"):
             raise ValueError("Unsupported aggregate")
-        clauses = ["transaction_date>=?", "transaction_date<?"]
+        date_column = "month_start" if kind == "gap_distribution" else "transaction_date"
+        clauses = [f"{date_column}>=?", f"{date_column}<?"]
         values = [filters["start"], filters["end"]]
         for column in ["duration_bucket", "payment_method", "auto_renew", "registered_via"]:
             selection = filters[column]
             if selection:
                 clauses.append(f"{column} in ({','.join('?' for _ in selection)})")
                 values.extend(selection)
+        if kind == "gap_distribution":
+            return db.execute(
+                f"""select month_start,gap_bucket,sum(eligible_records) eligible_records,
+                sum(eligible_paid)::double eligible_paid,sum(eligible_list)::double eligible_list
+                from mart_price_gap_distribution where {" and ".join(clauses)} group by 1,2 order by 1,2""",
+                values,
+            ).df()
         group = "date_trunc('month',transaction_date)::date month_start"
         if kind == "segments":
             group += ",duration_bucket,payment_method"
@@ -197,8 +204,9 @@ def show_scenario(monthly):
 def render(page):
     st.set_page_config(page_title=f"{page} | Monetization Strategy Lab", layout="wide")
     st.title(page)
+    unit = config().get("currency", "SMU")
     st.caption(
-        "Monetization Strategy Lab · Local / private · Historical KKBox competition observations · Monetary unit: SMU"
+        f"Monetization Strategy Lab · Local / private · Historical KKBox competition observations · Monetary unit: SMU ({unit}; no currency conversion)"
     )
     try:
         run_dir, run = current()
@@ -288,8 +296,13 @@ def render(page):
     elif page == "Pricing Intelligence":
         if filters:
             segments = query(run["run_id"], "segments", filters)
-            table(segments, hide_index=True)
             if not segments.empty:
+                months = sorted(segments.month_start.unique())
+                pricing_month = st.selectbox(
+                    "Pricing month within selected range", months, index=len(months) - 1
+                )
+                segments = segments[segments.month_start == pricing_month]
+                table(segments, hide_index=True)
                 plot(
                     px.bar(
                         segments,
@@ -304,6 +317,21 @@ def render(page):
                 st.caption(
                     "Apparent list-to-paid gap, above-list and zero-paid counts retain their signs and scope. No coupon, promotion or refund attribution is available."
                 )
+                distribution = query(run["run_id"], "gap_distribution", filters)
+                distribution = distribution[distribution.month_start == pricing_month]
+                if not distribution.empty:
+                    plot(
+                        px.bar(
+                            distribution,
+                            x="gap_bucket",
+                            y="eligible_records",
+                            labels={
+                                "gap_bucket": "Apparent list-to-paid gap bucket",
+                                "eligible_records": "Price-eligible records",
+                            },
+                        ),
+                        width="stretch",
+                    )
         st.subheader("Sequential PVM — fixed complete-period global scope")
         bridge = query(run["run_id"], "pvm")
         if bridge.empty:
@@ -331,11 +359,17 @@ def render(page):
         table(query(run["run_id"], "retention"), hide_index=True)
         result = json.loads((run_dir / "retention.json").read_text(encoding="utf-8"))
         st.subheader("First reliable observed paid-entry cohorts")
-        table(query(run["run_id"], "entry_cohort"), hide_index=True)
+        entry = query(run["run_id"], "entry_cohort")
+        if not entry.empty:
+            cohort = st.selectbox("Observed paid-entry month", sorted(entry.entry_cohort.unique()))
+            table(entry[entry.entry_cohort == cohort], hide_index=True)
         st.caption(
             "Spell follow-up at completed month horizons; not acquisition cohorts or unconditional population retention. Immature follow-up is excluded from each rate."
         )
         st.info(result["proxy"] + " · " + result["label_validation"])
+        st.caption(
+            "Churn sensitivity bounds assign all matured unknown outcomes first to renewal, then to churn; unknowns with unverified maturity stay outside these bounds."
+        )
         curve = query(run["run_id"], "survival")
         if curve.empty:
             st.info("Kaplan–Meier unavailable: fewer than 50 reliable subjects at risk.")
@@ -372,14 +406,50 @@ def render(page):
             phase = st.selectbox("Evaluation view", ["holdout", "validation", "final"])
             selected = predictions[predictions.phase == phase]
             if not selected.empty:
+                model = st.selectbox("Forecast model", sorted(selected.model.unique()))
+                selected = selected[selected.model == model].sort_values("target_week")
+                figure = go.Figure()
+                for level, color in [(95, "rgba(22,125,154,.12)"), (80, "rgba(22,125,154,.22)")]:
+                    eligible = selected[selected[f"lower{level}"].notna()]
+                    if not eligible.empty:
+                        figure.add_trace(
+                            go.Scatter(
+                                x=eligible.target_week,
+                                y=eligible[f"upper{level}"],
+                                mode="lines",
+                                line={"width": 0},
+                                showlegend=False,
+                            )
+                        )
+                        figure.add_trace(
+                            go.Scatter(
+                                x=eligible.target_week,
+                                y=eligible[f"lower{level}"],
+                                mode="lines",
+                                line={"width": 0},
+                                fill="tonexty",
+                                fillcolor=color,
+                                name=f"Nominal {level}% prior-residual interval",
+                            )
+                        )
+                figure.add_trace(
+                    go.Scatter(
+                        x=selected.target_week,
+                        y=selected.prediction,
+                        name="Frozen forecast",
+                        mode="lines+markers",
+                    )
+                )
+                figure.add_trace(
+                    go.Scatter(
+                        x=selected.target_week,
+                        y=selected.actual,
+                        name="Historical actual",
+                        mode="lines+markers",
+                    )
+                )
                 plot(
-                    px.line(
-                        selected,
-                        x="target_week",
-                        y=["prediction", "actual"],
-                        color="model",
-                        labels={"value": "SMU", "target_week": "Target complete week"},
-                    ),
+                    figure.update_layout(yaxis_title="SMU", xaxis_title="Target complete week"),
                     width="stretch",
                 )
                 table(selected, hide_index=True)

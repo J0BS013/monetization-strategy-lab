@@ -1,6 +1,6 @@
 """Private executive memo. Templates until all empirical sections are supported."""
 
-from monetization.runtime import ROOT
+from monetization.runtime import ROOT, config
 
 
 def memo_template(destination):
@@ -24,6 +24,7 @@ def generate(db, run, forecast, retention, destination):
         "select sum(renewed),sum(churned),sum(unknown_count),sum(immature) from mart_retention_cohort"
     ).fetchone()
     quality = run.get("qa", {}).get("status", "unavailable")
+    currency = config().get("currency", "SMU")
     evaluation = forecast.get("evaluation", [])
     evaluation_scope = (
         "holdout" if any(r["evaluation"] == "holdout" for r in evaluation) else "validation"
@@ -38,7 +39,7 @@ def generate(db, run, forecast, retention, destination):
     text = f"""# Private decision brief
 
 Decision requested: authorize investigation and design of a controlled renewal-offer experiment; no production price change is supported.
-Run: {run["run_id"]}. As of: {run["as_of"]}. Coverage: {run["coverage_start"]} through {run["coverage_end"]}. Units: SMU.
+Run: {run["run_id"]}. As of: {run["as_of"]}. Coverage: {run["coverage_start"]} through {run["coverage_end"]}. Units: SMU ({currency}; no currency conversion).
 
 Evidence (observational, no causal interpretation):
 1. Recorded payments in {latest[0]}: {latest[1]:,.2f} SMU versus {prior[1]:,.2f} in {prior[0]}; prior actual is the comparison baseline, not budget.

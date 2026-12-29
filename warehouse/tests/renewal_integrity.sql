@@ -7,3 +7,7 @@ select msno from {{ ref('fct_subscription_spell') }} where duration_days<0 or ev
 union all
 select expiry_cohort::varchar from {{ ref('mart_retention_cohort') }}
 where candidates<>renewed+churned+unknown_count+immature
+ or matured_unknown>unknown_count
+ or churn_lower_sensitivity>churn_upper_sensitivity
+ or operational_churn_rate<churn_lower_sensitivity
+ or operational_churn_rate>churn_upper_sensitivity
