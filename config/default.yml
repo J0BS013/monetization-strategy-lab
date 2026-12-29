@@ -1,5 +1,7 @@
 competition: kkbox-churn-prediction-challenge
 threads: 4
+dbt_threads: 1
+state_partitions: 16
 memory_limit: 4GB
 seed: 1729
 coverage_start: null

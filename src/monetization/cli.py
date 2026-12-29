@@ -5,10 +5,11 @@ import json
 from datetime import date
 
 from monetization import acquire, pipeline
+from monetization.compact import compact_pending_sources
 from monetization.ingest import ingest
 from monetization.memo import memo_template
 from monetization.reconcile import reconcile
-from monetization.runtime import Blocked, open_database, roots
+from monetization.runtime import Blocked, config, open_database, roots
 
 
 def parser():
@@ -26,7 +27,7 @@ def parser():
     for name in ["build", "refresh"]:
         a = commands.add_parser(name)
         a.add_argument("--as-of", type=date.fromisoformat, required=True)
-    for name in ["ingest", "reconcile", "forecast", "retention", "memo"]:
+    for name in ["ingest", "compact", "reconcile", "forecast", "retention", "memo"]:
         commands.add_parser(name)
     return p
 
@@ -66,6 +67,9 @@ def main(argv=None):
             with pipeline.writer():
                 manifest = ingest()
             result = {"status": "PASS", "sources": len(manifest["inputs"])}
+        elif args.command == "compact":
+            with pipeline.writer():
+                result = compact_pending_sources(config())
         elif args.command == "memo" and not (roots()[1] / "candidate.json").exists():
             destination = roots()[1] / "executive_memo_NOT_RUN.md"
             destination.parent.mkdir(parents=True, exist_ok=True)

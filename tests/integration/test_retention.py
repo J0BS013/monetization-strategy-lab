@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import duckdb
+from jinja2 import Template
 
 from monetization.ingest import convert
 from monetization.warehouse import dbt_build
@@ -19,6 +20,26 @@ def test_proxy_boundaries_and_ambiguity(tmp_path):
         {"threads": 2, "memory_limit": "1GB"},
     )
     with duckdb.connect(str(database), read_only=True) as db:
+        sql = (
+            Path(__file__).resolve().parents[2]
+            / "warehouse/models/facts/fct_renewal_opportunity.sql"
+        ).read_text(encoding="utf-8")
+
+        def rendered(partitions):
+            variables = {
+                "state_partitions": partitions,
+                "as_of": "2020-04-30",
+                "coverage_start": "2020-01-01",
+                "coverage_end": "2020-04-30",
+            }
+            return Template(sql).render(
+                ref=lambda name: name, var=lambda name, default=None: variables.get(name, default)
+            )
+
+        assert (
+            db.execute(rendered(1) + " order by opportunity_key").fetchall()
+            == db.execute(rendered(16) + " order by opportunity_key").fetchall()
+        )
         rows = dict(
             db.execute(
                 "select msno,outcome from fct_renewal_opportunity where transaction_date in (date '2020-02-01',date '2020-01-10',date '2020-04-01')"

@@ -12,7 +12,14 @@ from monetization.runtime import ROOT, Blocked
 
 
 def dbt_build(
-    run_dir, transaction_paths, member_paths, as_of, coverage_start, coverage_end, settings
+    run_dir,
+    transaction_paths,
+    member_paths,
+    as_of,
+    coverage_start,
+    coverage_end,
+    settings,
+    label_sources=None,
 ):
     run_dir = Path(run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -25,7 +32,7 @@ def dbt_build(
                 "local": {
                     "type": "duckdb",
                     "path": str(run_dir / "warehouse.duckdb"),
-                    "threads": settings["threads"],
+                    "threads": settings.get("dbt_threads", 1),
                     # Connection-global options must not be SET again for each
                     # dbt cursor after DuckDB has started spilling to disk.
                     "config_options": {
@@ -42,7 +49,9 @@ def dbt_build(
     variables = {
         "transactions_paths": [str(p).replace("\\", "/") for p in transaction_paths],
         "members_paths": [str(p).replace("\\", "/") for p in member_paths],
+        "label_sources": label_sources or [],
         "as_of": str(as_of),
+        "state_partitions": settings.get("state_partitions", 16),
         "coverage_start": str(coverage_start),
         "coverage_end": str(coverage_end),
     }
