@@ -10,7 +10,8 @@ authenticated Kaggle session. Typed source ingestion, lossless layout optimizati
 and two real refreshes completed all gates, including exact financial QA,
 statistical output validation and private memos. The second resumed through dbt
 retry after a bounded integrity-test fix; financial repeat comparison passed.
-All six loaded pages passed desktop/narrow browser checks; 68 tests and Ruff passed.
+All six loaded pages passed desktop/narrow browser checks. The latest local
+suite passed 69 tests, including the diagnostic comparison with churn labels.
 Business values and reports remain private. The dashboard reads only a successfully
 gated refresh. See [current execution](docs/real_data_execution.md) and the
 [initial code milestone report](docs/delivery_report.md).
@@ -77,6 +78,7 @@ Documentation: [data use](DATA_USAGE.md), [requirements](docs/business_requireme
 [metrics](docs/metric_dictionary.md), [data dictionary](docs/data_dictionary.md),
 [methodology](docs/methodology.md), [decisions](docs/decision_log.md),
 [sources](docs/sources.md), [implementation plan](docs/implementation_plan.md).
-Original code public license awaits owner approval; competition terms are separate.
-No remote repository creation, push, publication, competition submission, paid
-service, deployment or distribution of competition material is authorized.
+See the [portfolio case study](docs/portfolio_case.md) for the business question,
+analytical choices and proposed experiment. The GitHub repository contains
+source code, documentation and isolated test fixtures. Real inputs and results
+stay local. Original code has no public license. See [data use](DATA_USAGE.md).

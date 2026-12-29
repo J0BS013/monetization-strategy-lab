@@ -8,9 +8,10 @@ outside this repository, never in source, chat, shell history or logs.
 
 No competition data, customer identifiers, databases, model binaries, derived
 tables, reports or result screenshots may be committed, sent to external AI,
-published or distributed. Aggregate outputs remain private. No remote repository,
-push, competition submission, paid service or deployment is part of this work.
-Code has no public license pending owner approval. Data rights are separate.
+published or distributed. Aggregate outputs remain private. The owner approved
+a GitHub copy of the project. Its contents are original source code,
+documentation and fictional test fixtures. Original code has no public license
+pending owner approval. Data rights are separate.
 
 Tiny fictional fixtures under tests/fixtures exist exclusively for automated tests;
 tests write into temporary directories and must never supply a business dashboard
@@ -22,6 +23,6 @@ download, set MSL_DATA_ROOT and MSL_ARTIFACT_ROOT to private local directories
 outside synchronized folders, or confirm that synchronization is disabled. The
 application does not upload data. Do not assume Git ignore controls OneDrive.
 
-Publication/sharing permissions have not been established. Recheck all rules and
-obtain explicit permission before sharing any derivative artifact. No legal advice
-or assertion of exact cancellation, currency or churn-label semantics is made.
+Permission to share competition-derived artifacts has not been established.
+Recheck the competition rules and obtain permission before sharing any such
+artifact. See the project methodology for cancellation and churn-label semantics.
