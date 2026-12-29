@@ -26,7 +26,10 @@ def dbt_build(
                     "type": "duckdb",
                     "path": str(run_dir / "warehouse.duckdb"),
                     "threads": settings["threads"],
-                    "settings": {
+                    # Connection-global options must not be SET again for each
+                    # dbt cursor after DuckDB has started spilling to disk.
+                    "config_options": {
+                        "threads": settings["threads"],
                         "memory_limit": settings["memory_limit"],
                         "temp_directory": str(run_dir / "temp"),
                         "preserve_insertion_order": False,

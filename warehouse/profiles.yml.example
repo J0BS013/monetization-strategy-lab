@@ -5,6 +5,7 @@ monetization:
       type: duckdb
       path: "{{ env_var('MSL_DATABASE') }}"
       threads: 4
-      settings:
+      config_options:
+        threads: 4
         memory_limit: 4GB
         temp_directory: "{{ env_var('MSL_TEMP') }}"
