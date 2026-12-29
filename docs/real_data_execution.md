@@ -45,3 +45,22 @@ Renewal opportunities use ordered windows and the first unreliable-history date
 instead of an expanding inequality self-join. Non-cancel expiration shortening is
 also treated as unknown and excluded from reliable first-spell survival. Boundary,
 cancellation and shortening fixtures verify these conservative decisions.
+
+A subsequent build exhausted the initial shared memory budget while two large
+models ran concurrently. dbt models now run serially by default, independently
+of DuckDB's internal thread setting. Before first publication, `compact` can
+rewrite accepted small Parquet parts into one file per existing partition, with
+exact bidirectional full-row multiset proof. Original layouts are archived and
+raw files remain unchanged. Compaction is blocked once a successful run exists.
+
+State windows are evaluated in deterministic user partitions; complete histories
+stay together. Fixture comparisons confirm the partitioned result equals a
+single-partition calculation. Source and model thread settings are recorded in
+the private configuration hash. Actual statistical outputs pass finite-value,
+forecast chronology/availability, interval-order and survival-risk gates before
+promotion. The scenario baseline is checked against the latest complete core mart.
+
+Authorized label files are staged with explicit source/cohort metadata. Their
+published expiry months are known; an unverified official as-of cutoff stays NULL.
+Exact label validation remains NOT RUN, including the documented strict-versus-
+inclusive 30-day boundary difference. Labels are not used as forecasting features.

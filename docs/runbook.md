@@ -36,6 +36,8 @@ Optional private `<data root>/analysis_config.json` overrides recognized keys fr
 config/default.yml, including verified coverage, currency, threads and memory.
 It remains outside Git; unknown keys fail rather than silently taking effect.
 Python, dbt and read-only dashboard connections use the same resource settings.
+`dbt_threads` controls model concurrency separately; its default is one so large
+models do not compete for the same engine memory budget.
 
 An API token is only needed for CLI acquisition. Owner-authenticated downloads
 from the official Kaggle website can be imported locally without one. After
@@ -98,6 +100,7 @@ Archive lineage fields document manual chain; authenticity remains owner-atteste
 
 ```powershell
 python -m uv run python -m monetization.cli ingest
+python -m uv run python -m monetization.cli compact
 python -m uv run python -m monetization.cli build --as-of YYYY-MM-DD
 python -m uv run python -m monetization.cli reconcile
 python -m uv run python -m monetization.cli forecast
@@ -113,6 +116,14 @@ official coverage evidence; min/max rows alone do not establish completeness.
 No real-data date example is available yet. Threads=4/RAM=4GB defaults are
 configurable. Archive/uncompressed/Parquet/DB/temp disk must be re-budgeted using
 actual manifest, not merely the provisional 20GB threshold.
+
+`compact` is optional and only available before the first successful run. It
+reduces small-file overhead without changing accepted physical records. Every
+column and within-file multiplicity is checked with exact bidirectional EXCEPT
+ALL, bounded by ordinal buckets. It preserves the earlier layout under private
+data/layout_archive, updates part hashes and records a private proof manifest.
+No source rows are removed. The first real-data execution used this step after
+resource limits were encountered; see real_data_execution.md for status.
 
 Build creates a STAGED candidate and runs dbt/reconciliation; individual model
 commands inspect/mutate that candidate privately. Only refresh executes the full

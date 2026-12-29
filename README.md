@@ -5,11 +5,12 @@ competition transactions. It asks what drives recorded collections, how reliable
 historical forecasts are, and which pricing/retention hypotheses merit experiments.
 This is an educational case study, with no LinkedIn affiliation or employer data.
 
-**Current status:** code and isolated fixture validation are implemented; real-data
-acceptance is blocked by missing Kaggle credentials, authenticated manifest,
-confirmed schema and coverage. No business findings or dataset-size/performance
-claims exist. The dashboard shows **Data not loaded** until a gated refresh passes.
-See [delivery report](docs/delivery_report.md) for actual test results and A01–A13.
+**Current status:** authorized official files were downloaded through the owner's
+authenticated Kaggle session, and typed source ingestion passed. Lossless layout
+optimization and complete real-data validation are in progress. Business values
+and reports remain private; the dashboard stays **Data not loaded** until a gated
+refresh passes. See [current execution](docs/real_data_execution.md) and the
+[initial code milestone report](docs/delivery_report.md).
 
 Architecture: official private files → immutable hashes / bounded typed parser →
 Zstd Parquet → DuckDB/dbt facts and metric marts → Python forecasting/KM → read-only

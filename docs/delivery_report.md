@@ -1,5 +1,10 @@
 # Delivery and acceptance report
 
+This is the historical initial code-only milestone snapshot. Authorized acquisition
+and real-data execution subsequently began; consult real_data_execution.md and the
+private execution reports for current status. The blockers and Git audit below
+describe the time of that initial delivery, not the later authenticated execution.
+
 Local code milestone delivered; authorized real-data milestone BLOCKED.
 SPEC.md was read in full and copied unchanged from the supplied document. No
 remote repository was created, no code pushed, no artifact published, no
