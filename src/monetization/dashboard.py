@@ -114,29 +114,42 @@ def filters_for(run_id):
         st.info("No verified complete calendar months; comparable-period metrics unavailable.")
         return None
     options = query(run_id, "options")
-    starts = [pd.Timestamp(d) for d in months.month_start]
+    starts = [pd.Timestamp(d).strftime("%Y-%m") for d in months.month_start]
+    saved = st.session_state.get("_financial_filter_values", {})
     with st.sidebar:
         st.subheader("Complete-period filters")
-        selected = st.select_slider(
-            "Calendar months",
-            options=starts,
-            value=(starts[0], starts[-1]),
-            format_func=lambda d: d.strftime("%Y-%m"),
+        start = st.selectbox(
+            "First complete month",
+            starts,
+            index=starts.index(saved["start"]) if saved.get("start") in starts else 0,
+        )
+        end_options = starts[starts.index(start) :]
+        end = st.selectbox(
+            "Last complete month",
+            end_options,
+            index=end_options.index(saved["end"])
+            if saved.get("end") in end_options
+            else len(end_options) - 1,
         )
         filters = {
-            "start": selected[0].date(),
-            "end": (selected[1] + pd.offsets.MonthBegin(1)).date(),
+            "start": pd.Timestamp(start + "-01").date(),
+            "end": (pd.Timestamp(end + "-01") + pd.offsets.MonthBegin(1)).date(),
         }
+        saved.update(start=start, end=end)
         for name, label in [
             ("duration_bucket", "Duration bucket"),
             ("payment_method", "Payment method"),
             ("auto_renew", "Auto-renew"),
             ("registered_via", "Registration channel (snapshot)"),
         ]:
-            filters[name] = st.multiselect(label, options[name], default=[])
+            filters[name] = st.multiselect(
+                label, options[name], default=[x for x in saved.get(name, []) if x in options[name]]
+            )
+            saved[name] = filters[name]
         st.caption(
             "Empty selection includes all categories, including UNKNOWN. Forecast, PVM and retention retain their fixed validated scope."
         )
+    st.session_state["_financial_filter_values"] = saved
     return filters
 
 
@@ -266,7 +279,9 @@ def render(page):
                 f"{latest.core_collections:,.2f}",
                 f"{latest.paying_members:,.0f}",
                 f"{latest.eligible_paid / latest.eligible_list:.1%}"
-                if latest.eligible_list
+                if pd.notna(latest.eligible_paid)
+                and pd.notna(latest.eligible_list)
+                and latest.eligible_list != 0
                 else "Unavailable",
             ],
             strict=True,

@@ -47,6 +47,16 @@ def test_repeatability_last_good_and_loaded_pages(tmp_path, monkeypatch):
     for page in [ROOT / "app/Home.py", *sorted((ROOT / "app/pages").glob("*.py"))]:
         app = AppTest.from_file(str(page)).run(timeout=20)
         assert not app.exception, page.name
+        if page.name == "Home.py":
+            next(
+                widget for widget in app.multiselect if widget.label == "Payment method"
+            ).set_value(["2"])
+            app.run(timeout=20)
+            assert not app.exception
+            assert (
+                next(metric for metric in app.metric if metric.label == "Price realization").value
+                == "Unavailable"
+            )
     before = (artifacts / "latest.json").read_bytes()
 
     def failure(_):
