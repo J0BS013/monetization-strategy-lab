@@ -8,6 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from monetization import ui
 from monetization.runtime import ROOT, Blocked, config, current, open_database, roots
 from monetization.scenario import grid, simulate
 
@@ -21,13 +22,71 @@ PAGES = [
 ]
 
 
+def navigation_pages():
+    routes = [
+        "overview",
+        "Pricing_Intelligence",
+        "Retention",
+        "Forecasting",
+        "Scenario_Lab",
+        "Decision_Brief_and_Quality",
+    ]
+    return [
+        st.Page(
+            lambda selected=page: render(selected), title=page, url_path=route, default=index == 0
+        )
+        for index, (page, route) in enumerate(zip(PAGES, routes))
+    ]
+
+
 def table(frame, hide_index=True):
     # Static tables omit Streamlit's interactive CSV-download toolbar.
-    st.table(frame.style.hide(axis="index") if hide_index else frame)
+    labels = {name: name.replace("_", " ").capitalize() for name in frame.columns}
+    labels.update(
+        {
+            "wape": "WAPE",
+            "mae": "MAE · SMU",
+            "n": "N",
+            "msno": "Member",
+            "month_start": "Month",
+            "expiry_cohort": "Expiry cohort",
+            "core_collections": "Core collections · SMU",
+            "recorded_payments": "Recorded payments · SMU",
+            "eligible_list": "Listed · SMU",
+            "eligible_paid": "Paid · SMU",
+            "unknown_count": "Unknown",
+            "operational_churn_rate": "Churn proxy",
+            "at_risk": "At risk",
+        }
+    )
+    formats = {}
+    for name in frame.select_dtypes(include="number").columns:
+        percentage = name in {
+            "wape",
+            "bias",
+            "share",
+            "renewal_rate",
+            "operational_churn_rate",
+            "churn_lower_sensitivity",
+            "churn_upper_sensitivity",
+            "coverage80",
+            "coverage95",
+        }
+        formats[labels[name]] = (
+            "{:.1%}"
+            if percentage
+            else "{:,.0f}"
+            if pd.api.types.is_integer_dtype(frame[name])
+            else "{:,.2f}"
+        )
+    styled = frame.rename(columns=labels).style.format(formats, na_rep="—")
+    st.table(styled.hide(axis="index") if hide_index else styled)
 
 
 def plot(figure, **options):
-    st.plotly_chart(figure, config={"displayModeBar": False}, **options)
+    st.plotly_chart(
+        ui.style_figure(figure), config={"displayModeBar": False}, theme=None, **options
+    )
 
 
 @st.fragment(run_every="30s")
@@ -177,14 +236,27 @@ def show_scenario(monthly):
     st.caption(
         f"Baseline: {pd.Timestamp(base.month_start):%Y-%m}, selected core collections only. Other collections are outside scope. Exposure is purchased nominal plan-days / 30, not users."
     )
-    delta = st.slider("Assumed price shock (%)", -20, 30, 0) / 100
-    elasticity = st.slider("Assumed elasticity", -3.0, 0.0, -1.0, 0.1)
-    total = st.checkbox("Elasticity includes the total retention response", value=True)
-    loss = (
-        st.slider("Independent additional exposure loss (%)", 0, 15, 0, disabled=total) / 100
-        if not total
-        else 0
-    )
+    with ui.section(
+        "Set your assumptions",
+        "Adjust the inputs to explore a hypothetical response. Elasticity is assumed, not estimated.",
+        key="scenario_inputs",
+        scope="ASSUMPTION-DRIVEN SENSITIVITY",
+    ):
+        inputs = st.columns(2, gap="large")
+        with inputs[0]:
+            delta = st.slider("Assumed price shock (%)", -20, 30, 0) / 100
+            elasticity = st.slider("Assumed elasticity", -3.0, 0.0, -1.0, 0.1)
+        with inputs[1]:
+            total = st.checkbox("Elasticity includes the total retention response", value=True)
+            loss = (
+                st.slider("Independent additional exposure loss (%)", 0, 15, 0, disabled=total)
+                / 100
+                if not total
+                else 0
+            )
+            st.caption(
+                "Include independent loss only when it is outside the elasticity assumption. Exposure means nominal paid plan-days / 30."
+            )
     result = simulate(p0, q0, delta, elasticity, loss, total)
     cols = st.columns(3)
     cols[0].metric("Baseline core collections (SMU)", f"{result['baseline']:,.2f}")
@@ -196,21 +268,30 @@ def show_scenario(monthly):
         "Break-even additional loss", f"{be:.1%}" if be is not None else "No feasible loss in 0–15%"
     )
     price_only = simulate(p0, q0, delta, 0)["simulated"]
-    plot(
-        go.Figure(
-            go.Waterfall(
-                x=["Baseline", "Price only", "Assumed demand/loss", "Simulated"],
-                measure=["absolute", "relative", "relative", "total"],
-                y=[
-                    result["baseline"],
-                    price_only - result["baseline"],
-                    result["simulated"] - price_only,
-                    0,
-                ],
-            )
-        ).update_layout(yaxis_title="SMU"),
-        width="stretch",
-    )
+    scenario_left, scenario_right = st.columns(2, gap="large")
+    with (
+        scenario_left,
+        ui.section(
+            "From baseline to scenario",
+            "Separate the price-only change from the assumed exposure response.",
+            key="scenario_bridge",
+        ),
+    ):
+        plot(
+            go.Figure(
+                go.Waterfall(
+                    x=["Baseline", "Price only", "Demand / loss", "Simulated"],
+                    measure=["absolute", "relative", "relative", "total"],
+                    y=[
+                        result["baseline"],
+                        price_only - result["baseline"],
+                        result["simulated"] - price_only,
+                        0,
+                    ],
+                )
+            ).update_layout(yaxis_title="SMU"),
+            width="stretch",
+        )
     sensitivity = pd.DataFrame(grid(p0, q0)).pivot(
         index="elasticity", columns="price_shock", values="change_pct"
     )
@@ -221,22 +302,39 @@ def show_scenario(monthly):
             "y": "Assumed elasticity",
             "color": "Collections change",
         },
-        color_continuous_scale="RdBu",
+        color_continuous_scale=[[0, "#b77960"], [0.5, "#f7f5eb"], [1, "#2d6d50"]],
         color_continuous_midpoint=0,
     )
     heatmap.add_hline(
         y=-1,
         line_dash="dash",
         line_color="#222222",
-        annotation_text="Break-even: e = −1, independent loss = 0",
+        annotation_text="Break-even at e = −1; loss = 0",
+        annotation_font_size=10,
     )
-    plot(heatmap, width="stretch")
-    low = st.slider("Downside assumed elasticity", -3.0, 0.0, -3.0, 0.1)
-    high = st.slider("Upside assumed elasticity", -3.0, 0.0, 0.0, 0.1)
-    values = [simulate(p0, q0, delta, e, loss, total)["simulated"] for e in [low, elasticity, high]]
-    st.write(
-        f"Low/base/high assumed range: {min(values):,.2f}–{max(values):,.2f} SMU. These are sensitivity assumptions, not confidence intervals or estimated elasticity."
-    )
+    heatmap.update_xaxes(tickformat=".0%")
+    heatmap.update_coloraxes(colorbar_tickformat=".0%", colorbar_thickness=10)
+    with (
+        scenario_right,
+        ui.section(
+            "Price × elasticity",
+            "Collections change across assumptions, with no independent loss.",
+            key="scenario_heatmap",
+        ),
+    ):
+        plot(heatmap, width="stretch")
+    with st.expander("Downside, base and upside assumptions", expanded=True):
+        ranges = st.columns(2)
+        with ranges[0]:
+            low = st.slider("Downside assumed elasticity", -3.0, 0.0, -3.0, 0.1)
+        with ranges[1]:
+            high = st.slider("Upside assumed elasticity", -3.0, 0.0, 0.0, 0.1)
+        values = [
+            simulate(p0, q0, delta, e, loss, total)["simulated"] for e in [low, elasticity, high]
+        ]
+        st.write(
+            f"Low/base/high assumed range: {min(values):,.2f}–{max(values):,.2f} SMU. These are sensitivity assumptions, not confidence intervals or estimated elasticity."
+        )
     st.info(
         "Validation proposal: randomized eligible renewal offers; pre-register collections per eligible offer/user and retention guardrails. Collect offer exposures and non-conversions; plan sample size from genuine variance. No realized uplift or optimized recommendation is claimed."
     )
@@ -244,31 +342,31 @@ def show_scenario(monthly):
 
 def render(page):
     st.set_page_config(page_title=f"{page} | Monetization Strategy Lab", layout="wide")
+    ui.setup()
+    ui.sidebar(page, navigation_pages())
+    ui.header(page)
     refresh_watch()
-    st.title(page)
+    try:
+        render_content(page)
+    finally:
+        ui.footer()
+
+
+def render_content(page):
     unit = config().get("currency", "SMU")
-    st.caption(
-        f"Monetization Strategy Lab · Local / private · Historical KKBox competition observations · Monetary unit: SMU ({unit}; no currency conversion)"
-    )
     try:
         run_dir, run = current()
     except Blocked:
-        st.info(
-            "Data not loaded — authorized real KKBox data and a successful refresh are required."
-        )
-        st.write(
-            "No business metrics, sample results or forecasts are displayed. Complete Kaggle access and source QA using the local runbook."
-        )
+        ui.empty_state()
         if page == "Decision Brief & Quality":
-            st.markdown((ROOT / "docs/executive_memo_template.md").read_text(encoding="utf-8"))
+            with st.expander("Decision brief template"):
+                st.markdown((ROOT / "docs/executive_memo_template.md").read_text(encoding="utf-8"))
             st.markdown(
                 "[Official source and access rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules)"
             )
         return
     age = datetime.now(timezone.utc) - datetime.fromisoformat(run["promoted_utc"])
-    st.caption(
-        f"Coverage: {run['coverage_start']} to {run['coverage_end']} · as of {run['as_of']} · last successful refresh {age.days} days ago"
-    )
+    ui.context_bar(run, age.days, unit)
     if (roots()[1] / "last_failure.json").exists():
         st.warning(
             "Latest refresh failed. Showing the last successful run; inspect private QA logs."
@@ -305,37 +403,82 @@ def render(page):
         st.caption(
             f"Headline period: {pd.Timestamp(latest.month_start):%Y-%m}. Paying members are distinct within this period. Recorded payments are not recognized revenue; core excludes cancelled/nonpositive/invalid-duration rows."
         )
-        plot(
-            px.line(
-                monthly,
-                x="month_start",
-                y=["recorded_payments", "core_collections"],
-                labels={"value": "SMU", "month_start": "Complete month"},
-            ),
-            width="stretch",
-        )
-        st.subheader("Operational churn maturity (fixed global scope)")
-        table(query(run["run_id"], "retention"), hide_index=True)
-        st.caption(
-            "Resolved matured opportunities only; unknown and immature are excluded from the rate denominator. Forecast vs actual is available on Forecasting; analytical baseline is not budget."
-        )
-        st.subheader("Actual vs frozen analytical baseline — fixed global scope")
-        predictions = query(run["run_id"], "forecast")
-        if predictions.empty or not (predictions.phase == "holdout").any():
-            st.info("Insufficient complete weeks for an untouched four-week holdout comparison.")
-        else:
-            holdout = predictions[(predictions.phase == "holdout") & (predictions.model == "naive")]
+        with ui.section(
+            "Collections over time",
+            "Recorded payments and core collections across complete months.",
+            key="collections",
+            scope="SELECTED FINANCIAL SCOPE",
+        ):
             plot(
                 px.line(
-                    holdout,
-                    x="target_week",
-                    y=["actual", "prediction"],
-                    labels={"value": "SMU", "target_week": "Historical complete week"},
+                    monthly,
+                    x="month_start",
+                    y=["recorded_payments", "core_collections"],
+                    labels={"value": "SMU", "month_start": "Complete month", "variable": ""},
+                ).for_each_trace(
+                    lambda trace: trace.update(
+                        name={
+                            "recorded_payments": "Recorded payments",
+                            "core_collections": "Core collections",
+                        }.get(trace.name, trace.name)
+                    )
                 ),
                 width="stretch",
             )
+        left, right = st.columns([1.4, 1], gap="large")
+        with (
+            left,
+            ui.section(
+                "Actual vs analytical baseline",
+                "The untouched historical holdout, compared with a frozen naive forecast.",
+                key="baseline",
+                scope="FIXED GLOBAL SCOPE",
+            ),
+        ):
+            predictions = query(run["run_id"], "forecast")
+            if predictions.empty or not (predictions.phase == "holdout").any():
+                st.info(
+                    "Insufficient complete weeks for an untouched four-week holdout comparison."
+                )
+            else:
+                holdout = predictions[
+                    (predictions.phase == "holdout") & (predictions.model == "naive")
+                ]
+                plot(
+                    px.line(
+                        holdout,
+                        x="target_week",
+                        y=["actual", "prediction"],
+                        labels={"value": "SMU", "target_week": "Historical complete week"},
+                    ),
+                    width="stretch",
+                )
             st.caption(
                 "Naive baseline was frozen before each target week. This is not company budget; PVM explains prior-actual change, not forecast error."
+            )
+        with (
+            right,
+            ui.section(
+                "Renewal maturity",
+                "Six most recent expiry cohorts. Counts retain unknown and immature opportunities.",
+                key="overview_retention",
+                scope="FIXED GLOBAL SCOPE",
+            ),
+        ):
+            cohorts = query(run["run_id"], "retention")
+            table(
+                cohorts[["expiry_cohort", "renewed", "churned", "unknown_count", "immature"]].tail(
+                    6
+                )
+            )
+            st.caption(
+                "Operational churn is measured among resolved, matured opportunities. Cancellation records are not churn events."
+            )
+            st.page_link(navigation_pages()[2], label="Explore retention →", width="stretch")
+        with st.expander("All expiry cohorts, rates and denominators"):
+            table(cohorts)
+            st.caption(
+                "Resolved matured opportunities only; unknown and immature are excluded from the rate denominator. Forecast vs actual is available on Forecasting; analytical baseline is not budget."
             )
     elif page == "Pricing Intelligence":
         if filters:
@@ -346,73 +489,134 @@ def render(page):
                     "Pricing month within selected range", months, index=len(months) - 1
                 )
                 segments = segments[segments.month_start == pricing_month]
-                table(segments, hide_index=True)
-                plot(
-                    px.bar(
-                        segments,
-                        x="duration_bucket",
-                        y=["eligible_list", "eligible_paid"],
-                        color_discrete_sequence=["#167d9a", "#e29537"],
-                        barmode="group",
-                        labels={"value": "SMU"},
-                    ),
-                    width="stretch",
-                )
-                st.caption(
-                    "Apparent list-to-paid gap, above-list and zero-paid counts retain their signs and scope. No coupon, promotion or refund attribution is available."
-                )
                 distribution = query(run["run_id"], "gap_distribution", filters)
                 distribution = distribution[distribution.month_start == pricing_month]
-                if not distribution.empty:
+                left, right = st.columns([1.2, 1], gap="large")
+                with (
+                    left,
+                    ui.section(
+                        "Listed vs paid",
+                        "Compare eligible listed and recorded paid amounts by nominal plan duration.",
+                        key="listed_paid",
+                        scope="SELECTED FINANCIAL SCOPE",
+                    ),
+                ):
                     plot(
                         px.bar(
-                            distribution,
-                            x="gap_bucket",
-                            y="eligible_records",
+                            segments,
+                            x="duration_bucket",
+                            y=["eligible_list", "eligible_paid"],
+                            barmode="group",
                             labels={
-                                "gap_bucket": "Apparent list-to-paid gap bucket",
-                                "eligible_records": "Price-eligible records",
+                                "value": "SMU",
+                                "duration_bucket": "Nominal plan duration",
+                                "variable": "",
                             },
+                        ).for_each_trace(
+                            lambda trace: trace.update(
+                                name={"eligible_list": "Listed", "eligible_paid": "Paid"}.get(
+                                    trace.name, trace.name
+                                )
+                            )
                         ),
                         width="stretch",
                     )
-        st.subheader("Sequential PVM — fixed complete-period global scope")
-        bridge = query(run["run_id"], "pvm")
-        if bridge.empty:
-            st.info("Two complete periods required.")
-        else:
-            period = st.selectbox("Bridge target month", bridge.month_start.unique())
-            selected = bridge[bridge.month_start == period].copy()
-            selected["component"] = pd.Categorical(
-                selected.component,
-                categories=["volume", "mix", "price", "new", "exited", "non_core"],
-                ordered=True,
-            )
-            selected = selected.sort_values("component")
-            plot(
-                go.Figure(
-                    go.Waterfall(
-                        x=selected.component,
-                        y=selected.amount,
-                        measure=["relative"] * len(selected),
+                with (
+                    right,
+                    ui.section(
+                        "The list-to-paid gap",
+                        "Distribution of eligible records; above-list and zero-paid cases retain their scope.",
+                        key="gap_distribution",
+                    ),
+                ):
+                    if not distribution.empty:
+                        plot(
+                            px.bar(
+                                distribution,
+                                x="gap_bucket",
+                                y="eligible_records",
+                                labels={
+                                    "gap_bucket": "Apparent gap bucket",
+                                    "eligible_records": "Eligible records",
+                                },
+                            ),
+                            width="stretch",
+                        )
+                    else:
+                        st.info("No eligible gap observations in this selection.")
+                with st.expander("Segment detail, amounts and eligibility counts"):
+                    table(segments)
+                    st.caption(
+                        "Apparent list-to-paid gap, above-list and zero-paid counts retain their signs and scope. No coupon, promotion or refund attribution is available."
                     )
-                ).update_layout(yaxis_title="Change in recorded payments (SMU)"),
-                width="stretch",
-            )
-            st.caption(
-                "Order: volume → mix → observed price, plus new/exited segments and non-core adjustment. Exposure: nominal paid plan-days / 30. Exact finance totals; derived bridge tolerance 0.01 SMU. Does not explain forecast error."
-            )
+        bridge = query(run["run_id"], "pvm")
+        with ui.section(
+            "What moved collections?",
+            "A sequential price–volume–mix bridge between complete periods.",
+            key="pvm",
+            scope="FIXED GLOBAL SCOPE",
+        ):
+            if bridge.empty:
+                st.info("Two complete periods required.")
+            else:
+                period = st.selectbox("Bridge target month", bridge.month_start.unique())
+                selected = bridge[bridge.month_start == period].copy()
+                selected["component"] = pd.Categorical(
+                    selected.component,
+                    categories=["volume", "mix", "price", "new", "exited", "non_core"],
+                    ordered=True,
+                )
+                selected = selected.sort_values("component")
+                plot(
+                    go.Figure(
+                        go.Waterfall(
+                            x=selected.component.astype(str).str.replace("_", " ").str.capitalize(),
+                            y=selected.amount,
+                            measure=["relative"] * len(selected),
+                        )
+                    ).update_layout(yaxis_title="Change in recorded payments (SMU)"),
+                    width="stretch",
+                )
+                st.caption(
+                    "Order: volume → mix → observed price, plus new/exited segments and non-core adjustment. Exposure: nominal paid plan-days / 30. Exact finance totals; derived bridge tolerance 0.01 SMU. Does not explain forecast error."
+                )
     elif page == "Retention":
         st.caption(
             "Fixed validated global scope. Operational proxy; incomplete cohorts are explicitly immature. Conservative unknowns can bias the resolved population."
         )
-        table(query(run["run_id"], "retention"), hide_index=True)
+        with ui.section(
+            "Renewal outcomes",
+            "Expiry cohorts with separate resolved, unknown and immature populations.",
+            key="retention_cohorts",
+            scope="FIXED GLOBAL SCOPE",
+        ):
+            retention_cohorts = query(run["run_id"], "retention")
+            table(
+                retention_cohorts[
+                    [
+                        "expiry_cohort",
+                        "renewed",
+                        "churned",
+                        "unknown_count",
+                        "immature",
+                        "operational_churn_rate",
+                    ]
+                ]
+            )
+            with st.expander("Full denominators and sensitivity bounds"):
+                table(retention_cohorts)
         result = json.loads((run_dir / "retention.json").read_text(encoding="utf-8"))
-        st.subheader("First reliable observed paid-entry cohorts")
         entry = query(run["run_id"], "entry_cohort")
         if not entry.empty:
-            cohort = st.selectbox("Observed paid-entry month", sorted(entry.entry_cohort.unique()))
-            table(entry[entry.entry_cohort == cohort], hide_index=True)
+            with ui.section(
+                "Observed paid-entry cohorts",
+                "Completed follow-up windows from the first reliable observed paid entry.",
+                key="entry_cohorts",
+            ):
+                cohort = st.selectbox(
+                    "Observed paid-entry month", sorted(entry.entry_cohort.unique())
+                )
+                table(entry[entry.entry_cohort == cohort], hide_index=True)
         st.caption(
             "Spell follow-up at completed month horizons; not acquisition cohorts or unconditional population retention. Immature follow-up is excluded from each rate."
         )
@@ -424,42 +628,66 @@ def render(page):
         if curve.empty:
             st.info("Kaplan–Meier unavailable: fewer than 50 reliable subjects at risk.")
         else:
-            stratum = st.selectbox("Baseline survival stratum", sorted(curve.stratum.unique()))
-            curve = curve[curve.stratum == stratum]
-            plot(
-                px.line(
-                    curve,
-                    x="duration_days",
-                    y=["survival", "lower95", "upper95"],
-                    labels={
-                        "duration_days": "Days from first reliable observed spell start proxy",
-                        "value": "Survival probability",
-                    },
-                ),
-                width="stretch",
-            )
-            table(curve[["duration_days", "at_risk", "events", "censored"]], hide_index=True)
-            st.caption(
-                "One first reliable spell per user after 30-day wash-in. Right censor at coverage cutoff; comparison suppressed below risk set 50. Observational association only; selection and independent-censoring assumptions apply."
-            )
+            with ui.section(
+                "Subscription survival",
+                "Kaplan–Meier estimate with pointwise 95% bounds.",
+                key="survival",
+                scope="FIRST RELIABLE OBSERVED SPELL",
+            ):
+                stratum = st.selectbox("Baseline survival stratum", sorted(curve.stratum.unique()))
+                curve = curve[curve.stratum == stratum]
+                plot(
+                    px.line(
+                        curve,
+                        x="duration_days",
+                        y=["survival", "lower95", "upper95"],
+                        labels={
+                            "duration_days": "Days from observed spell start",
+                            "value": "Survival probability",
+                        },
+                    ),
+                    width="stretch",
+                )
+                with st.expander("Risk sets, observed events and censoring"):
+                    table(
+                        curve[["duration_days", "at_risk", "events", "censored"]], hide_index=True
+                    )
+                st.caption(
+                    "One first reliable spell per user after 30-day wash-in. Right censor at coverage cutoff; comparison suppressed below risk set 50. Observational association only; selection and independent-censoring assumptions apply."
+                )
     elif page == "Forecasting":
         st.caption(
             "Fixed global weekly signed recorded payments; complete Monday–Sunday weeks. Four final weeks held out. No current-year extrapolation or company target."
         )
         result = json.loads((run_dir / "forecast.json").read_text(encoding="utf-8"))
-        st.info(
-            f"{result['status']} · selected: {result.get('selected_model', 'unavailable')} · origins: {result.get('validation_origins', 0)}"
+        model_columns = st.columns(3)
+        model_columns[0].metric(
+            "Selected historical model",
+            result.get("selected_model", "Unavailable").replace("_", " ").title(),
         )
-        table(query(run["run_id"], "evaluation"), hide_index=True)
+        model_columns[1].metric("Rolling validation origins", result.get("validation_origins", 0))
+        model_columns[2].metric("Forecast horizon", "4 weeks")
+        st.caption(
+            f"Evaluation status: {result['status']}. Choice is frozen before the final holdout."
+        )
+        with st.expander("Model comparison, errors and interval coverage"):
+            table(query(run["run_id"], "evaluation"), hide_index=True)
         predictions = query(run["run_id"], "forecast")
         if not predictions.empty:
-            phase = st.selectbox("Evaluation view", ["holdout", "validation", "final"])
+            phase = st.selectbox(
+                "Evaluation view",
+                [
+                    value
+                    for value in ["holdout", "validation", "final"]
+                    if value in set(predictions.phase)
+                ],
+            )
             selected = predictions[predictions.phase == phase]
             if not selected.empty:
                 model = st.selectbox("Forecast model", sorted(selected.model.unique()))
                 selected = selected[selected.model == model].sort_values("target_week")
                 figure = go.Figure()
-                for level, color in [(95, "rgba(22,125,154,.12)"), (80, "rgba(22,125,154,.22)")]:
+                for level, color in [(95, "rgba(45,109,80,.10)"), (80, "rgba(45,109,80,.20)")]:
                     eligible = selected[selected[f"lower{level}"].notna()]
                     if not eligible.empty:
                         figure.add_trace(
@@ -498,29 +726,55 @@ def render(page):
                         mode="lines+markers",
                     )
                 )
-                plot(
-                    figure.update_layout(yaxis_title="SMU", xaxis_title="Target complete week"),
-                    width="stretch",
-                )
-                table(selected, hide_index=True)
+                with ui.section(
+                    "The historical forecast",
+                    "Frozen predictions, historical actuals and supported prior-residual intervals.",
+                    key="forecast",
+                    scope="FIXED GLOBAL SCOPE",
+                ):
+                    plot(
+                        figure.update_layout(yaxis_title="SMU", xaxis_title="Target complete week"),
+                        width="stretch",
+                    )
+                with st.expander("Forecast values, cutoffs and interval detail"):
+                    table(selected, hide_index=True)
         st.caption(
             "WAPE denominator = sum absolute actuals; bias = sum(prediction−actual)/sum absolute actuals. Intervals use prior horizon-specific errors only and are omitted below 20 residuals. A 2% relative WAPE improvement is required to replace a simpler baseline."
         )
     elif page == "Scenario Lab":
         show_scenario(monthly)
     else:
-        st.markdown((run_dir / "executive_memo.md").read_text(encoding="utf-8"))
-        st.subheader("Quality and provenance")
-        st.json(
-            {
-                "status": run["qa"],
-                "as_of": run["as_of"],
-                "source_versions": [p["version"] for p in run["inputs"]["inputs"]],
-            }
-        )
+        with ui.section(
+            "The decision brief",
+            "Evidence, hypotheses and a proposed next experiment.",
+            key="memo",
+            scope="PRIVATE RESEARCH MEMO",
+        ):
+            memo_text = (run_dir / "executive_memo.md").read_text(encoding="utf-8")
+            st.markdown(memo_text.partition("\n")[2].replace(f"Run: {run['run_id']}. ", "", 1))
+        quality_columns = st.columns(3)
+        for column, label, name in zip(
+            quality_columns,
+            ["Financial QA", "Forecast QA", "Survival QA"],
+            ["qa", "forecast_qa", "retention_qa"],
+        ):
+            column.metric(label, run.get(name, {}).get("status", "Unavailable"))
+        with st.expander("Source provenance and reconciliation status"):
+            st.json(
+                {
+                    "status": run["qa"],
+                    "as_of": run["as_of"],
+                    "source_versions": [p["version"] for p in run["inputs"]["inputs"]],
+                }
+            )
         quality = query(run["run_id"], "quality")
         quality["share"] = quality.observations / quality.denominator.replace(0, float("nan"))
-        table(quality, hide_index=True)
+        with ui.section(
+            "Profile review signals",
+            "Observed counts, explicit denominators and missingness.",
+            key="quality_signals",
+        ):
+            table(quality, hide_index=True)
         if (quality.observations > 0).any():
             st.warning(
                 "Profile review signals are present. Above-list payments and cancellations may be valid observations. Financial totals preserve these records; unreliable subscription states are reported as unknown."
@@ -528,7 +782,8 @@ def render(page):
         st.caption(
             "Review threshold: any observed signal (>0), with counts and explicit denominators. This conservative first-release threshold calls for review, not deletion or financial failure; business materiality limits have not been agreed."
         )
-        st.markdown((ROOT / "docs/metric_dictionary.md").read_text(encoding="utf-8"))
+        with st.expander("Metric definitions and interpretation"):
+            st.markdown((ROOT / "docs/metric_dictionary.md").read_text(encoding="utf-8"))
         st.markdown(
             "[Official competition data](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data) · [Rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules)"
         )

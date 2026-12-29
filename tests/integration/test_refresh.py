@@ -57,6 +57,20 @@ def test_repeatability_last_good_and_loaded_pages(tmp_path, monkeypatch):
                 next(metric for metric in app.metric if metric.label == "Price realization").value
                 == "Unavailable"
             )
+            next(button for button in app.button if button.label == "02 · Pricing").click()
+            app.run(timeout=20)
+            assert not app.exception
+            assert app.title[0].value == "Pricing Intelligence"
+            assert next(
+                widget for widget in app.multiselect if widget.label == "Payment method"
+            ).value == ["2"]
+            next(button for button in app.button if button.label == "01 · Overview").click()
+            app.run(timeout=20)
+            assert not app.exception
+            assert app.title[0].value == "Executive Overview"
+            assert next(
+                widget for widget in app.multiselect if widget.label == "Payment method"
+            ).value == ["2"]
     before = (artifacts / "latest.json").read_bytes()
 
     def failure(_):

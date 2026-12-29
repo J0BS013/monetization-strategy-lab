@@ -1,3 +1,5 @@
-from monetization.dashboard import render
+import streamlit as st
 
-render("Executive Overview")
+from monetization.dashboard import navigation_pages
+
+st.navigation(navigation_pages(), position="hidden").run()
