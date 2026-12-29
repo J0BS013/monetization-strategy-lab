@@ -77,4 +77,11 @@ Latest local code validation: 65 pytest tests passed in 62.05 seconds; Ruff and
 frozen dependency sync passed. The fact-key dbt test now uses explicitly grouped
 bidirectional multiset comparisons, with negative fixtures for duplicate,
 missing and unexpected keys. Independent financial reconciliation separately
-checks fact uniqueness. The next full refresh uses this strengthened SQL test.
+checks fact uniqueness. The repeat refresh uses this strengthened SQL test.
+
+The first full real refresh passed all dbt models/tests, independent exact
+financial reconciliation, forecast/survival output gates, scenario baseline
+validation and private memo generation. Its successful pointer was promoted.
+The second complete refresh is running with identical inputs/configuration to
+verify exact financial repeatability. Loaded desktop/narrow UI smoke remains
+pending; no real-data screenshot or result has been placed in this repository.

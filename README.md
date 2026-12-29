@@ -6,10 +6,11 @@ historical forecasts are, and which pricing/retention hypotheses merit experimen
 This is an educational case study, with no LinkedIn affiliation or employer data.
 
 **Current status:** authorized official files were downloaded through the owner's
-authenticated Kaggle session. Typed source ingestion and lossless layout
-optimization passed; complete real-data validation is in progress. Business values
-and reports remain private; the dashboard stays **Data not loaded** until a gated
-refresh passes. See [current execution](docs/real_data_execution.md) and the
+authenticated Kaggle session. Typed source ingestion, lossless layout optimization
+and the first complete real refresh passed, including exact financial QA,
+statistical output validation and a private memo. Repeat-run comparison and loaded
+dashboard smoke remain in progress. Business values and reports remain private;
+the dashboard reads only a successfully gated refresh. See [current execution](docs/real_data_execution.md) and the
 [initial code milestone report](docs/delivery_report.md).
 
 Architecture: official private files → immutable hashes / bounded typed parser →
