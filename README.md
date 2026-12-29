@@ -48,6 +48,11 @@ coverage and maturity labels. Global financial filters use bound parameters and
 period-distinct payer counts; fixed-scope model/PVM outputs are explicitly labeled.
 No customer drilldown, arbitrary SQL, data download or UI writeback.
 
+The presentation uses a cream canvas, graphite-green navigation, local editorial
+typography, metric/chart cards and expandable analytical detail. Native navigation
+preserves financial filters. See the [design system](docs/design_system.md) for
+the responsive layout, accessibility and private visual-verification approach.
+
 Key boundaries: recorded payments are not recognized revenue, bookings, MRR/ARR or
 refund accounting. Apparent discounts are not coupon attribution; observed price
 effects are not elasticity. Operational churn is a conservative expiry+30 proxy,

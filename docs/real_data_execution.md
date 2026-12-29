@@ -116,3 +116,12 @@ Outstanding scope: exact label comparison remains NOT RUN pending verified
 official as-of dates; remote CI is NOT RUN because nothing was published.
 Activity logs, optional Cox/logit and forecast extensions, deployment, public
 licensing and distribution remain outside this completed private MVP.
+
+The subsequent presentation redesign follows the owner's cream/graphite/green
+direction. All 68 tests passed again in 39.67 seconds, including navigation back
+to Overview with a preserved financial filter; Ruff passed. All six real-data
+pages passed live checks at desktop and narrow widths. Date-filter persistence,
+scenario interaction and mobile navigation were checked. Only the presentation
+and app navigation changed; the published run pointer and estimator-code hash
+were verified unchanged. No new acquisition or financial/model refresh was needed.
+See design_system.md and the private ui_redesign_smoke.json for evidence.
