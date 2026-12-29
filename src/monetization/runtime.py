@@ -114,5 +114,19 @@ def current():
     pointer = artifacts / "latest.json"
     if not pointer.exists():
         raise Blocked("Data not loaded — no successful authorized run.")
-    run = json.loads(pointer.read_text(encoding="utf-8"))
-    return artifacts / "runs" / run["run_id"], run
+    try:
+        run = json.loads(pointer.read_text(encoding="utf-8"))
+        folder = (artifacts / "runs" / run["run_id"]).resolve()
+        required = {"as_of", "coverage_start", "coverage_end", "promoted_utc", "qa", "inputs"}
+        if (
+            run.get("status") != "PASS"
+            or not required.issubset(run)
+            or not folder.is_relative_to((artifacts / "runs").resolve())
+            or not (folder / "warehouse.duckdb").is_file()
+        ):
+            raise ValueError("Invalid published run")
+    except (ValueError, KeyError, TypeError, OSError):
+        raise Blocked(
+            "Data not loaded — successful run is unavailable; inspect private operational logs."
+        ) from None
+    return folder, run

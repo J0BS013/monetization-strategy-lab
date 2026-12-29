@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from monetization.runtime import Blocked, config, open_database
+from monetization.runtime import Blocked, config, current, open_database
 
 
 def test_private_config_overlay_and_unknown_keys(tmp_path, monkeypatch):
@@ -28,3 +28,12 @@ def test_capped_read_only_database(tmp_path):
     with open_database(path, read_only=True, settings=settings) as db:
         with pytest.raises(Exception, match="read-only"):
             db.execute("insert into fixture values (1)")
+
+
+def test_invalid_success_pointer_stays_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setenv("MSL_ARTIFACT_ROOT", str(tmp_path))
+    (tmp_path / "latest.json").write_text(
+        json.dumps({"status": "PASS", "run_id": "../../outside"}), encoding="utf-8"
+    )
+    with pytest.raises(Blocked, match="Data not loaded"):
+        current()
