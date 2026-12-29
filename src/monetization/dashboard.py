@@ -69,8 +69,19 @@ def query(run_id, kind, filters=None):
             "survival": "select * from mart_survival_curve order by duration_days",
             "forecast": "select * from mart_forecast order by cutoff,target_week,model",
             "evaluation": "select * from mart_forecast_evaluation",
-            "quality": """select count(*) records,count(*) filter(where not member_matched) unmatched_members,
-                          count(*) filter(where quality_flags<>'') flagged_records from fct_payment""",
+            "quality": """with payments as (
+                select count(*) n,
+                 count(*) filter(where not member_matched) unmatched,
+                 count(*) filter(where payment_plan_days is null or payment_plan_days<=0) odd_duration,
+                 count(*) filter(where actual_amount_paid>plan_list_price) above_list,
+                 count(*) filter(where is_cancel=1) cancelled,
+                 count(is_cancel) known_cancel from fct_payment),
+                states as (select count(*) n,count(*) filter(where ambiguous) ambiguous from int_user_state_day)
+                select 'Unmatched member records' signal,unmatched observations,n denominator from payments
+                union all select 'Unusable duration records',odd_duration,n from payments
+                union all select 'Above-list payment records',above_list,n from payments
+                union all select 'Cancellation records (known flag denominator)',cancelled,known_cancel from payments
+                union all select 'Ambiguous observed user-days',ambiguous,n from states""",
         }
         if kind in fixed:
             return db.execute(fixed[kind]).df()
@@ -203,19 +214,23 @@ def show_scenario(monthly):
     sensitivity = pd.DataFrame(grid(p0, q0)).pivot(
         index="elasticity", columns="price_shock", values="change_pct"
     )
-    plot(
-        px.imshow(
-            sensitivity,
-            labels={
-                "x": "Assumed price shock",
-                "y": "Assumed elasticity",
-                "color": "Collections change",
-            },
-            color_continuous_scale="RdBu",
-            color_continuous_midpoint=0,
-        ),
-        width="stretch",
+    heatmap = px.imshow(
+        sensitivity,
+        labels={
+            "x": "Assumed price shock",
+            "y": "Assumed elasticity",
+            "color": "Collections change",
+        },
+        color_continuous_scale="RdBu",
+        color_continuous_midpoint=0,
     )
+    heatmap.add_hline(
+        y=-1,
+        line_dash="dash",
+        line_color="#222222",
+        annotation_text="Break-even: e = −1, independent loss = 0",
+    )
+    plot(heatmap, width="stretch")
     low = st.slider("Downside assumed elasticity", -3.0, 0.0, -3.0, 0.1)
     high = st.slider("Upside assumed elasticity", -3.0, 0.0, 0.0, 0.1)
     values = [simulate(p0, q0, delta, e, loss, total)["simulated"] for e in [low, elasticity, high]]
@@ -367,7 +382,13 @@ def render(page):
             st.info("Two complete periods required.")
         else:
             period = st.selectbox("Bridge target month", bridge.month_start.unique())
-            selected = bridge[bridge.month_start == period]
+            selected = bridge[bridge.month_start == period].copy()
+            selected["component"] = pd.Categorical(
+                selected.component,
+                categories=["volume", "mix", "price", "new", "exited", "non_core"],
+                ordered=True,
+            )
+            selected = selected.sort_values("component")
             plot(
                 go.Figure(
                     go.Waterfall(
@@ -497,7 +518,16 @@ def render(page):
                 "source_versions": [p["version"] for p in run["inputs"]["inputs"]],
             }
         )
-        table(query(run["run_id"], "quality"), hide_index=True)
+        quality = query(run["run_id"], "quality")
+        quality["share"] = quality.observations / quality.denominator.replace(0, float("nan"))
+        table(quality, hide_index=True)
+        if (quality.observations > 0).any():
+            st.warning(
+                "Profile review signals are present. Above-list payments and cancellations may be valid observations. Financial totals preserve these records; unreliable subscription states are reported as unknown."
+            )
+        st.caption(
+            "Review threshold: any observed signal (>0), with counts and explicit denominators. This conservative first-release threshold calls for review, not deletion or financial failure; business materiality limits have not been agreed."
+        )
         st.markdown((ROOT / "docs/metric_dictionary.md").read_text(encoding="utf-8"))
         st.markdown(
             "[Official competition data](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data) · [Rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules)"
