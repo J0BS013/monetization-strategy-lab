@@ -30,6 +30,19 @@ def plot(figure, **options):
     st.plotly_chart(figure, config={"displayModeBar": False}, **options)
 
 
+@st.fragment(run_every="30s")
+def refresh_watch():
+    artifacts = roots()[1]
+    observation = tuple(
+        (artifacts / name).stat().st_mtime_ns if (artifacts / name).exists() else None
+        for name in ["latest.json", "last_failure.json"]
+    )
+    previous = st.session_state.get("_run_pointer_observation", observation)
+    st.session_state["_run_pointer_observation"] = observation
+    if previous != observation:
+        st.rerun()
+
+
 @st.cache_data(show_spinner=False)
 def query(run_id, kind, filters=None):
     # run_id is a generated private run basename, never user-entered SQL.
@@ -203,6 +216,7 @@ def show_scenario(monthly):
 
 def render(page):
     st.set_page_config(page_title=f"{page} | Monetization Strategy Lab", layout="wide")
+    refresh_watch()
     st.title(page)
     unit = config().get("currency", "SMU")
     st.caption(

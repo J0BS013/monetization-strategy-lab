@@ -35,3 +35,13 @@ dashboard smoke. A phase failure blocks promotion; the private run report is the
 authority for whether real-data acceptance passed. The initial delivery report
 describes the earlier code-only milestone and must not be mistaken for results
 from this execution. No business finding is represented by test fixtures.
+
+The first full dbt attempt exposed an adapter interaction under real spilling:
+per-cursor SET temp_directory fails after the directory has been used. Global
+DuckDB options are now supplied through dbt-duckdb config_options at connection
+creation. The failed candidate remains private and was not promoted.
+
+Renewal opportunities use ordered windows and the first unreliable-history date
+instead of an expanding inequality self-join. Non-cancel expiration shortening is
+also treated as unknown and excluded from reliable first-spell survival. Boundary,
+cancellation and shortening fixtures verify these conservative decisions.
