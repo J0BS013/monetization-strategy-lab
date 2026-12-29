@@ -56,7 +56,9 @@ def forecast_output(result, as_of):
 def survival_output(result, minimum=50):
     previous = {}
     for row in result.get("curve", []):
-        values = [row[k] for k in ["duration_days", "survival", "lower95", "upper95"]]
+        values = [
+            row[k] for k in ["duration_days", "survival", "standard_error", "lower95", "upper95"]
+        ]
         if (
             not all(math.isfinite(v) for v in values)
             or not 0 <= row["lower95"] <= row["survival"] <= row["upper95"] <= 1

@@ -14,6 +14,8 @@ FIXTURE = Path(__file__).parents[1] / "fixtures/transactions.csv"
 def test_dbt_fixture_and_overlap(tmp_path):
     bronze = tmp_path / "bronze"
     convert(FIXTURE, "transactions", bronze, "TEST ONLY")
+    labels = tmp_path / "labels"
+    convert(FIXTURE.parent / "labels.csv", "labels", labels, "TEST ONLY")
     paths = [str(bronze / "**/*.parquet")]
     database = dbt_build(
         tmp_path / "run",
@@ -23,9 +25,22 @@ def test_dbt_fixture_and_overlap(tmp_path):
         "2020-01-01",
         "2020-02-29",
         {"threads": 2, "memory_limit": "1GB"},
+        label_sources=[
+            {
+                "path": str(labels / "**/*.parquet").replace("\\", "/"),
+                "cohort": "TEST ONLY",
+                "expiry_month": "2020-02-01",
+                "as_of": None,
+                "window_verified": False,
+            }
+        ],
     )
     with duckdb.connect(str(database)) as db:
         assert reconcile(db)["status"] == "PASS"
+        assert db.execute("select count(*),count(cohort_as_of) from stg_labels").fetchone() == (
+            2,
+            0,
+        )
         db.execute("begin")
         db.execute("insert into fct_payment select * from fct_payment limit 1")
         with pytest.raises(Blocked, match="reconciliation"):

@@ -85,6 +85,7 @@ def stage(as_of):
         {
             "inputs": manifest["inputs"],
             "config": settings,
+            "source_selection_hash": digest(items),
             "as_of": str(cutoff),
             "lock": sha256(ROOT / "uv.lock"),
         }
@@ -102,6 +103,8 @@ def stage(as_of):
         "created_utc": utc(),
         "inputs": manifest,
         "config_hash": digest(settings),
+        "source_selection_hash": digest(items),
+        "source_selection": items,
         "lock_hash": sha256(ROOT / "uv.lock"),
         "git_commit": commit.stdout.strip() if commit.returncode == 0 else None,
         "seed": settings["seed"],
@@ -119,7 +122,24 @@ def stage(as_of):
 
     try:
         database = dbt_build(
-            run_dir, paths("transactions"), paths("members"), cutoff, start, end, settings
+            run_dir,
+            paths("transactions"),
+            paths("members"),
+            cutoff,
+            start,
+            end,
+            settings,
+            label_sources=[
+                {
+                    "path": str(data / "parquet" / i["sha256"] / "**/*.parquet").replace("\\", "/"),
+                    "cohort": i["filename"] + "@" + i["sha256"],
+                    "expiry_month": i.get("label_expiry_month"),
+                    "as_of": i.get("label_as_of"),
+                    "window_verified": i.get("label_window_verified") is True,
+                }
+                for i in items
+                if i.get("logical_source") == "labels"
+            ],
         )
         with open_database(database, settings=settings) as db:
             metadata["qa"] = reconcile(db)

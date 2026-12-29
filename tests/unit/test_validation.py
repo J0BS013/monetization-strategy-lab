@@ -1,4 +1,5 @@
 import copy
+import math
 
 import pytest
 
@@ -23,6 +24,7 @@ def test_forecast_temporal_and_finite_gates():
 
 def test_survival_output_rejects_invalid_risk():
     result = km([10] * 60, [1] * 60)
+    assert all(math.isfinite(row["standard_error"]) for row in result["curve"])
     assert survival_output(result)["status"] == "PASS"
     result["curve"][0]["at_risk"] = 1
     with pytest.raises(Blocked, match="risk"):

@@ -39,6 +39,8 @@ def km(durations, events, minimum=50):
             survival, se = estimates[time]
         else:
             se = 0.0 if survival == 1 else rows[-1]["standard_error"]
+        if survival in (0.0, 1.0):
+            se = 0.0
         # Logit delta-method 95% pointwise CI; boundary values exact.
         if 0 < survival < 1:
             logit = np.log(survival / (1 - survival))
@@ -95,7 +97,9 @@ def run_retention(db, minimum=50):
             if risk >= minimum
             else None
         )
-    result["label_validation"] = "UNAVAILABLE: official cohort/as-of definitions unverified"
+    result["label_validation"] = (
+        "NOT RUN: official label as-of cutoff unverified; inclusive +30 proxy differs from strict official gap <30"
+    )
     result["proxy"] = (
         "Operational expiry + 30 days; conservative unknowns; not exact competition churn"
     )
