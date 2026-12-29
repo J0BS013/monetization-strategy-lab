@@ -43,3 +43,36 @@ def grid(p0, q0):
         for d in range(-20, 31, 5)
         for e in range(-30, 1, 5)
     ]
+
+
+def build_sensitivity(db):
+    """Validate and persist sensitivity on the latest complete real mart baseline."""
+    row = db.execute("""select month_start,core_collections,core_plan_days from mart_monthly_kpis
+        where complete_period and core_collections>0 and core_plan_days>0 order by month_start desc limit 1""").fetchone()
+    if row is None:
+        return {
+            "status": "UNAVAILABLE: no positive complete-period core baseline",
+            "sensitivity": [],
+        }
+    period, paid, days = row
+    q0 = float(days) / 30
+    p0 = float(paid) / q0
+    neutral = simulate(p0, q0)
+    if abs(neutral["baseline"] - float(paid)) > 0.01:
+        raise ValueError(
+            "Scenario baseline does not reconcile to complete-period core collections."
+        )
+    if not all(simulate(p0, q0, d, -1)["simulated"] == neutral["baseline"] for d in [-0.2, 0, 0.3]):
+        raise ValueError("Scenario identity gate failed.")
+    sensitivity = grid(p0, q0)
+    if not all(math.isfinite(r["change_pct"]) for r in sensitivity):
+        raise ValueError("Nonfinite scenario sensitivity blocked.")
+    return {
+        "status": "PASS",
+        "baseline_period": str(period),
+        "price_per_exposure": p0,
+        "nominal_plan_day_exposure": q0,
+        "neutral": neutral,
+        "sensitivity": sensitivity,
+        "assumption_notice": "Elasticity and loss are assumed; no causal estimate or realized uplift.",
+    }

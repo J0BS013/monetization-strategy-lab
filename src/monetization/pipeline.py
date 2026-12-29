@@ -25,7 +25,9 @@ from monetization.runtime import (
     utc,
     write_json,
 )
+from monetization.scenario import build_sensitivity
 from monetization.survival import run_retention
+from monetization.validation import forecast_output, survival_output
 from monetization.warehouse import dbt_build
 
 
@@ -160,6 +162,7 @@ def models(run_dir, metadata, task="all"):
     with open_database(run_dir / "warehouse.duckdb", settings=config()) as db:
         if task in ("all", "forecast"):
             result = run_forecast(db)
+            metadata["forecast_qa"] = forecast_output(result, metadata["as_of"])
             write_json(run_dir / "forecast.json", result)
             persist_table(
                 db,
@@ -175,6 +178,7 @@ def models(run_dir, metadata, task="all"):
             )
         if task in ("all", "retention"):
             result = run_retention(db, config()["minimum_risk_set"])
+            metadata["retention_qa"] = survival_output(result, config()["minimum_risk_set"])
             write_json(run_dir / "retention.json", result)
             persist_table(
                 db,
@@ -182,7 +186,23 @@ def models(run_dir, metadata, task="all"):
                 result["curve"],
                 "select null::double duration_days,null::double survival where false",
             )
+        if task == "all":
+            result = build_sensitivity(db)
+            write_json(run_dir / "scenario.json", result)
+            metadata["scenario_qa"] = {"status": result["status"]}
         metadata["qa"] = reconcile(db)
+    metadata["estimator_code_hash"] = digest(
+        {
+            name: sha256(ROOT / "src/monetization" / name)
+            for name in [
+                "forecast.py",
+                "survival.py",
+                "scenario.py",
+                "validation.py",
+                "pipeline.py",
+            ]
+        }
+    )
     write_json(run_dir / "run.json", metadata)
 
 
@@ -208,8 +228,14 @@ def promote(run_dir, metadata):
         or not (run_dir / "executive_memo.md").exists()
     ):
         raise Blocked("Incomplete candidate cannot be promoted.")
-    if not all((run_dir / f).exists() for f in ["forecast.json", "retention.json"]):
+    if not all(
+        (run_dir / f).exists() for f in ["forecast.json", "retention.json", "scenario.json"]
+    ):
         raise Blocked("Estimator status missing.")
+    if any(
+        metadata.get(name, {}).get("status") != "PASS" for name in ["forecast_qa", "retention_qa"]
+    ):
+        raise Blocked("Estimator output quality gates are incomplete.")
     metadata["status"] = "PASS"
     metadata["promoted_utc"] = utc()
     write_json(run_dir / "run.json", metadata)
