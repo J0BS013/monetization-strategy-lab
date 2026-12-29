@@ -1,22 +1,25 @@
 -- Conservative operational proxy, NOT exact competition labels.
+-- Windows avoid materializing a user-history inequality self-join at full scale.
 with ordered as (
  select *,lag(expiry) over(partition by msno order by transaction_date) previous_expiry,
  min(transaction_date) over(partition by msno) first_seen
  from {{ ref('int_user_state_day') }}
+), history as (
+ select msno,min(transaction_date) filter(where ambiguous or is_cancel=1
+      or expiry<transaction_date or expiry<previous_expiry) first_unreliable_day
+ from ordered group by msno
 ), candidates as (
  select *, md5(msno || '|' || transaction_date::varchar || '|' || coalesce(expiry::varchar,'UNKNOWN')) opportunity_key
  from ordered where expiry is distinct from previous_expiry or previous_expiry is null
+), decisions as (
+ select *,lead(transaction_date) over(partition by msno order by transaction_date) next_decision_day,
+ lead(expiry) over(partition by msno order by transaction_date) next_expiry
+ from candidates
 ), outcomes as (
- select c.*,
- expiry+interval 30 day deadline,
- exists(select 1 from {{ ref('int_user_state_day') }} s where s.msno=c.msno
-        and s.transaction_date>c.transaction_date and s.transaction_date<=c.expiry+interval 30 day
-        and not s.ambiguous and s.is_cancel=0 and s.expiry>c.expiry
-        and s.expiry>=s.transaction_date) valid_extension,
- exists(select 1 from {{ ref('int_user_state_day') }} s where s.msno=c.msno
-        and s.transaction_date<=c.expiry+interval 30 day
-        and (s.ambiguous or s.is_cancel=1 or s.expiry<s.transaction_date)) unreliable_history
- from candidates c
+ select d.*,expiry+interval 30 day deadline,
+ coalesce(next_decision_day<=expiry+interval 30 day and next_expiry>expiry,false) valid_extension,
+ coalesce(first_unreliable_day<=expiry+interval 30 day,false) unreliable_history
+ from decisions d left join history h using(msno)
 )
 select *,
  case when expiry is null or expiry<transaction_date then 'unknown'

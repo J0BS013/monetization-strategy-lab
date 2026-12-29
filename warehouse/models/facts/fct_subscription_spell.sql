@@ -8,6 +8,8 @@ with firsts as (
  and f.start_proxy>=date '{{ var("coverage_start") }}'+interval 30 day
  and not exists(select 1 from {{ ref('int_user_state_day') }} a
                 where a.msno=f.msno and (a.ambiguous or a.is_cancel=1 or a.expiry<a.transaction_date))
+ and not exists(select 1 from {{ ref('fct_renewal_opportunity') }} a
+                where a.msno=f.msno and a.expiry<a.previous_expiry)
 ), ends as (
  select e.*,min(o.deadline) filter(where o.outcome='churned')::date event_date,
  least(date '{{ var("as_of") }}',date '{{ var("coverage_end") }}') censor_date

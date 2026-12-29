@@ -32,10 +32,11 @@ def test_proxy_boundaries_and_ambiguity(tmp_path):
             "TEST_CANCEL": "unknown",
             "TEST_LEFT": "unknown",
             "TEST_END": "immature",
+            "TEST_SHORTEN": "unknown",
         }
         assert (
             db.execute(
-                "select count(*) from fct_subscription_spell where msno in ('TEST_LEFT','TEST_CONFLICT','TEST_CANCEL')"
+                "select count(*) from fct_subscription_spell where msno in ('TEST_LEFT','TEST_CONFLICT','TEST_CANCEL','TEST_SHORTEN')"
             ).fetchone()[0]
             == 0
         )
