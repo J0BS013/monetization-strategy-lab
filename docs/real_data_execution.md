@@ -64,3 +64,17 @@ Authorized label files are staged with explicit source/cohort metadata. Their
 published expiry months are known; an unverified official as-of cutoff stays NULL.
 Exact label validation remains NOT RUN, including the documented strict-versus-
 inclusive 30-day boundary difference. Labels are not used as forecasting features.
+
+The first-release profile review threshold is any nonzero unmatched-member,
+unusable-duration, above-list, cancellation or ambiguous-user-day count. Every
+signal shows its own denominator, including known cancellation flags. This is a
+conservative review trigger informed by the observed profile, not a business
+materiality limit or a reason to delete financial records. Valid cancellation
+and above-list observations remain included. Ambiguous subscription histories
+remain unknown; business materiality limits require later owner agreement.
+
+Latest local code validation: 65 pytest tests passed in 62.05 seconds; Ruff and
+frozen dependency sync passed. The fact-key dbt test now uses explicitly grouped
+bidirectional multiset comparisons, with negative fixtures for duplicate,
+missing and unexpected keys. Independent financial reconciliation separately
+checks fact uniqueness. The next full refresh uses this strengthened SQL test.

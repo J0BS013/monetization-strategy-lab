@@ -16,6 +16,7 @@
 | Intervals omitted under 20 prior residuals/horizon | No fabricated precision; empirical intervals otherwise | TESTED |
 | Four-week MVP; no monthly/13-week/seasonal model | Explicit optional/deferred scope; historical weekly series only | DEFERRED |
 | First reliable-spell KM, risk>=50 | Avoid unsupported tiny strata and left-truncation claims | TESTED estimator; real estimate BLOCKED |
+| Any nonzero profile signal triggers review | First observed profile is disclosed with denominators; no agreed business materiality limit or arbitrary financial deletion | Dashboard warnings TESTED on isolated fixtures |
 | Atomic pointer, run-specific DB, exclusive writer | Preserve last good and avoid Windows open-file overwrite | TESTED repeat refresh / injected failure |
 | Local private dirs outside sync required | Workspace resides in OneDrive; Git ignore does not prevent synchronization | ENFORCED for real ingest/download |
 | Owner confirmed rules and private purpose | Personal acceptance in official site; authenticated browser downloads; no programmatic terms acceptance | G0 and official downloads VERIFIED |

@@ -31,4 +31,4 @@ Private host roots are configured outside OneDrive in ignored
 config/local_paths.json. Personal acceptance, authenticated browser downloads,
 disk and storage gates pass. An API token is unnecessary for validated official
 manual imports. No business result is published before the full refresh gates.
-Latest local checks: 62 pytest tests passed; Ruff and frozen dependency sync passed.
+Latest local checks: 65 pytest tests passed; Ruff and frozen dependency sync passed.
