@@ -125,3 +125,35 @@ scenario interaction and mobile navigation were checked. Only the presentation
 and app navigation changed; the published run pointer and estimator-code hash
 were verified unchanged. No new acquisition or financial/model refresh was needed.
 See design_system.md and the private ui_redesign_smoke.json for evidence.
+
+## Official label follow-up
+
+The [Kaggle data page](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data)
+describes February 2017 expiry for train.csv and March 2017 expiry for train_v2.csv.
+The [host's cohort explanation](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/discussion/40316)
+confirms February expiry and a one-month eligibility window. The
+[host's v1/v2 explanation](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/discussion/43622)
+describes the later renewal observation and refers to the released label generator.
+The authorized Scala file uses 2017-01-31 as the example history cutoff, with
+February expiries and strict gap <30. The data page says the sample dates were
+modified, so the production cutoff of neither label file is attested by that code.
+
+Run `python -m uv run python -m monetization.cli audit-churn-labels` to reproduce
+the diagnostic comparison on the successful private run. The eligibility anchors
+are 2017-01-31 and 2017-02-28. The query selects the last observed state at the
+anchor, matches the existing proxy opportunity by user and expiry, and enters
+only mature, resolved outcomes into the confusion matrix. It reconciles the
+comparable and excluded counts to the staged official file totals. The diagnostic
+counts exact day +30 extensions separately to expose the boundary difference.
+Neither the proxy nor the staged official cutoff metadata is changed.
+
+Transaction coverage ends 2017-03-31, while full March expiry follow-up would
+require observations through 2017-04-30. The audit produced comparable outcomes
+and disagreements for both files. March covers a narrow, selected subset.
+Treat each agreement rate as conditional on the matched and
+resolved subset. The private artifact root contains churn_label_audit.json with
+confusion matrices, exclusions and provenance. Retention shows a summary only
+when the audit matches the run currently served. Exact official replication
+remains NOT RUN and requires organizer confirmation and full follow-up coverage.
+The local suite passed all 69 tests, including a cohort-alignment regression.
+Retention rendered the diagnostic on the real published run in AppTest.

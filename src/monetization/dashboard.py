@@ -621,6 +621,36 @@ def render_content(page):
             "Spell follow-up at completed month horizons; not acquisition cohorts or unconditional population retention. Immature follow-up is excluded from each rate."
         )
         st.info(result["proxy"] + " · " + result["label_validation"])
+        audit_path = roots()[1] / "churn_label_audit.json"
+        if audit_path.is_file():
+            audit_result = json.loads(audit_path.read_text(encoding="utf-8"))
+            if audit_result.get("run_id") == run["run_id"]:
+                with st.expander("Diagnostic comparison with official labels", expanded=True):
+                    st.caption(
+                        "The previous month-end is a diagnostic eligibility anchor. "
+                        "The original cutoff for each published label file remains unverified. "
+                        "Agreement covers only matched, resolved and mature opportunities."
+                    )
+                    rows = []
+                    for filename, cohort in audit_result["cohorts"].items():
+                        agreement = cohort["agreement"]
+                        rows.append(
+                            {
+                                "Label file": filename,
+                                "Eligibility anchor": cohort["diagnostic_anchor"],
+                                "Official labels": cohort["official_labels"],
+                                "Comparable": cohort["comparable"],
+                                "Coverage": f"{cohort['coverage']:.1%}",
+                                "Agreement": f"{agreement:.1%}"
+                                if agreement is not None
+                                else "Unavailable",
+                                "Disagreements": cohort["disagreements"],
+                            }
+                        )
+                    table(pd.DataFrame(rows))
+                    st.caption(
+                        "Full confusion matrices and reasons for exclusion are in the private audit report."
+                    )
         st.caption(
             "Churn sensitivity bounds assign all matured unknown outcomes first to renewal, then to churn; unknowns with unverified maturity stay outside these bounds."
         )

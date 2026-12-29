@@ -5,6 +5,7 @@ import json
 from datetime import date
 
 from monetization import acquire, pipeline
+from monetization.churn_audit import audit
 from monetization.compact import compact_pending_sources
 from monetization.ingest import ingest
 from monetization.memo import memo_template
@@ -27,7 +28,15 @@ def parser():
     for name in ["build", "refresh"]:
         a = commands.add_parser(name)
         a.add_argument("--as-of", type=date.fromisoformat, required=True)
-    for name in ["ingest", "compact", "reconcile", "forecast", "retention", "memo"]:
+    for name in [
+        "ingest",
+        "compact",
+        "reconcile",
+        "forecast",
+        "retention",
+        "memo",
+        "audit-churn-labels",
+    ]:
         commands.add_parser(name)
     return p
 
@@ -63,6 +72,8 @@ def main(argv=None):
             result = acquire.extract_archive(args.archive, args.destination)
         elif args.command == "refresh":
             result = pipeline.refresh(args.as_of)
+        elif args.command == "audit-churn-labels":
+            result = audit()
         elif args.command == "ingest":
             with pipeline.writer():
                 manifest = ingest()
